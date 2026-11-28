@@ -14,6 +14,7 @@ struct machine{
     int16_t num_of_interupts;
     /*context*/
     int16_t *p_to_memory;
+    int16_t *p_to_interupt_memory;
     double *p_to_fp_memory;
     void *p_to_pointer_memory;
 };

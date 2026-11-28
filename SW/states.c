@@ -1,23 +1,73 @@
 #include "states.h"
+/* Struktura pamięci
+    |LCDAdr|LightAdr|0
+    |KlawGPIOx8|KlawVal|7| +16
+    || +32
+    || +48
+    || +64
+    || +80
+    || +96
+    || +112
+    || +128
+    || +144
+    || +160
+    || +176
+    || +192
+    || +208
+    || +224
+    || +240
+*/
 void idleState(struct machine* machina){
     //printf("Dummy state ;)");
 }
 void initState(struct machine* machina){
-    machina -> next_state = 2;
+    bool error = false;
+    wiringPiSetupGpio();
+    int lcdI2C = wiringPiI2CSetup(0x27);
+    int lightI2C = wiringPiI2CSetup(0x23);
+    if(lcdI2C == -1){
+        error = true;
+        printf("Problem with LCD\n");
+    }else{
+        machina->p_to_memory[0] = lcdI2C;
+    }
+    if(lightI2C == -1){
+        error = true;
+        printf("Problem with Light Sensor\n");
+    }else{
+        machina->p_to_memory[1] = lightI2C;
+    }
+    const int keyboardPins[8] = {17,27,22,23,24,12,13,16};
+    for(int i=0; i<8; i++){
+        pinMode(keyboardPins[i], i>3?INPUT:OUTPUT);
+        machina->p_to_memory[i+16] = keyboardPins[i];
+    }
+    if(error){
+        machina -> next_state = -1;
+    }else{
+        machina -> next_state = 2;
+    }
 }
 void measureTempState(struct machine* machina){
 }
-void checkKeyboard(struct machine* machina){
-    //In należy połączyć z IO klawiatury, 4 starsze bity to wyjścia a 4 młodsze wejścia
-    uint8_t In=2;
+void measureLightState(struct machine *machina)
+{
+
+}
+void checkKeyboard(struct machine *machina)
+{
+    //Pierwsze 4 piny to input a pozostałe output
     const char Map[16] = "*0#A123B456C789D";
     for(int i=0; i<4; i++){
-        In ^= (1)<<(i+4);
+        digitalWrite(machina->p_to_memory[16+5+i], HIGH);
+        if(i>0){
+            digitalWrite(machina->p_to_memory[16+4+i], LOW);
+        }
         for(int j=0; j<4; j++){
-            if((In&(1<<j))!=0){
+            if(digitalRead(machina->p_to_memory[j])!=0){
                 printf("%c",Map[4*j+i]);
-                machina->p_to_memory[machina->num_of_interupts] = Map[4*j+i];
-                machina->p_to_memory[0] = 0;
+                machina->p_to_memory[24] = Map[4*j+i];
+                machina->p_to_interupt_memory[0] = 1;
             }
         }
     }

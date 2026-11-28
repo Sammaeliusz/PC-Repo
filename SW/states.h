@@ -3,6 +3,8 @@
 #include <stdint.h>
 #include "state_machine.h"
 #include <stdio.h>
+#include "wiringPi.h"
+#include "wiringPiI2C.h"
 void idleState(struct machine* machina);
 void initState(struct machine* machina);
 void measureTempState(struct machine* machina);
