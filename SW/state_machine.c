@@ -11,10 +11,11 @@ struct machine* createMachine(int16_t num_of_states, int16_t num_of_interupts, i
         maszyna->next_state = 0;
         maszyna->p_to_state_array = calloc(num_of_states, sizeof(state));
         maszyna->p_to_memory = calloc(num_of_registers, sizeof(int16_t));
+        maszyna->p_to_interupt_memory = calloc(num_of_interupts, sizeof(int16_t));
         maszyna->p_to_fp_memory = calloc(num_of_registers, sizeof(double));
         maszyna->p_to_pointer_memory = calloc(num_of_vpointers, sizeof(void*));
         for(int i = 0; i<maszyna->num_of_interupts; i++){
-            maszyna->p_to_memory[i]=1;
+            maszyna->p_to_interupt_memory[i]=0;
         }
         return maszyna;
     }else{
@@ -34,8 +35,9 @@ void addState(struct machine* machina, state stan){
 void interruptHandler(struct machine* machina){
     bool interupted = false;
     for(int i = 1; i<=machina->num_of_interupts && !interupted; i++){
-        if(machina->p_to_memory[i]==0){
+        if(machina->p_to_interupt_memory[i]!=0){
             machina->current_state = i;
+            machina->p_to_interupt_memory[i]=0;
             interupted = true;
         }
     }

@@ -1,7 +1,7 @@
 #include "state_machine.h"
 #include "states.h"
 int main(){
-    struct machine* default_machine = createMachine(32, 16, 64, 16);
+    struct machine* default_machine = createMachine(32, 16, 256, 32);
     //Interupts: 0->Keyboard button pressed
     addState(default_machine, idleState);
     addState(default_machine, initState);
