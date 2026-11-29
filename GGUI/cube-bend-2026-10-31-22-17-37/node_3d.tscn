@@ -73,6 +73,7 @@ height = 0.6
 albedo_color = Color(1, 0.8117647, 0, 1)
 
 [node name="Node3D" type="Node3D" unique_id=751358987]
+rotation_edit_mode = 2
 script = ExtResource("1_a0tk4")
 
 [node name="OmniLight3D" type="OmniLight3D" parent="." unique_id=1503707146]
@@ -86,14 +87,18 @@ environment = SubResource("Environment_mjo2x")
 camera_attributes = SubResource("CameraAttributesPractical_jpqg3")
 compositor = SubResource("Compositor_2ikhr")
 
-[node name="Camera3D" type="Camera3D" parent="." unique_id=1534776879]
-transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 0, 0, 0)
+[node name="Przestrzeń" type="Node3D" parent="." unique_id=859635590]
+transform = Transform3D(0.5, 0.3, 0, 0, 0.1, 0, 1, 0, 0.5, 0, 0, 0)
+rotation_edit_mode = 2
+
+[node name="Camera3D" type="Camera3D" parent="Przestrzeń" unique_id=1534776879]
+transform = Transform3D(0.70710677, -0.99999994, 0.70710677, 0, 1, -1.4142137, 0, 0, 1.4142137, 0, 0, 0)
 environment = SubResource("Environment_jpqg3")
 attributes = SubResource("CameraAttributesPractical_ueem0")
 compositor = SubResource("Compositor_rkhke")
 fov = 37.849285
 
-[node name="Zegar_Wew" parent="Camera3D" unique_id=1692262862 instance=ExtResource("7_wc5p8")]
+[node name="Zegar_Wew" parent="Przestrzeń/Camera3D" unique_id=1692262862 instance=ExtResource("7_wc5p8")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.4, 1.1, -5)
 
 [node name="Cube" type="Node3D" parent="." unique_id=1521497695]

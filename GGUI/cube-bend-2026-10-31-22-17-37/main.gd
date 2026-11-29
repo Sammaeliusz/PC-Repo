@@ -2,7 +2,7 @@ extends Node3D
 
 # Includy do wszystkich 'plików' w drzewku Node3D
 
-@onready var camera: Camera3D = $Camera3D
+@onready var camera: Camera3D = $"Przestrzeń/Camera3D"
 @onready var color_rect: ColorRect = $CanvasLayer/ColorRect
 @onready var slider: HSlider = $CanvasLayer/VBoxContainer/HSlider
 @onready var label: Label = $CanvasLayer/VBoxContainer/Label
@@ -51,9 +51,9 @@ func _process(delta: float) -> void:
 	# Obsługa poruszania sie do przodu i tyłu 
 	var move_dir = Vector3.ZERO
 	if Input.is_action_pressed("ui_up"):
-		move_dir -= camera.global_transform.basis.z
+		move_dir += camera.transform.basis.x
 	if Input.is_action_pressed("ui_down"):
-		move_dir += camera.global_transform.basis.z
+		move_dir -= camera.transform.basis.x
 		
 	if move_dir != Vector3.ZERO:
 		camera.global_position += move_dir.normalized() * delta * 5.0
