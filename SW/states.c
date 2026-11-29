@@ -1,8 +1,8 @@
 #include "states.h"
 /* Struktura pamięci
-    |LCDAdr|LightAdr|0
+    |LCDAdr|LightAdr||0
     |KlawGPIOx8|KlawVal|7| +16
-    || +32
+    |light_controll|light_value| +32
     || +48
     || +64
     || +80
@@ -52,7 +52,24 @@ void measureTempState(struct machine* machina){
 }
 void measureLightState(struct machine *machina)
 {
-
+    int lightI2C = machina->p_to_memory[1];
+    if(machina->p_to_memory[32]==0){
+        wiringPiI2CWrite(lightI2C, 0x10);
+        clock_t *timer = malloc(sizeof(*timer));
+        if (timer != NULL) {
+            *timer = clock();
+            machina->p_to_pointer_memory[0] = timer;
+            machina->p_to_memory[32] = 1;
+        }
+    }else{
+        clock_t time2 = clock();
+        clock_t time1 = *(clock_t*)(machina->p_to_pointer_memory[0]);
+        if((double)((time2-time1)/CLOCKS_PER_SEC)>0.2){
+            uint16_t value = wiringPiI2CReadReg16(lightI2C, 0x00);
+            machina->p_to_memory[33]=(((value & 0xFF) << 8) | (value >> 8))/1.2;
+            free(machina->p_to_pointer_memory[0]);
+        }
+    }
 }
 void checkKeyboard(struct machine *machina)
 {
