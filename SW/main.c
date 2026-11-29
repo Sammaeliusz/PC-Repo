@@ -7,6 +7,8 @@ int main(){
     addState(default_machine, initState);
     addState(default_machine, checkKeyboard);
     addState(default_machine, measureTempState);
+    addState(default_machine, measureHumState);
+    addState(default_machine, measureLightState);
     if(default_machine != NULL){
         printf("Maszyna stworzona\n");
         startMachine(default_machine);

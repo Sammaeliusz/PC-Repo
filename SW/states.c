@@ -3,8 +3,8 @@
     |LCDAdr|LightAdr||0
     |KlawGPIOx8|KlawVal|7| +16
     |light_controll|light_value| +32
-    || +48
-    || +64
+    |temp_controll|temp_value| +48
+    |hum_controll|hum_value| +64
     || +80
     || +96
     || +112
@@ -25,6 +25,9 @@ void initState(struct machine* machina){
     wiringPiSetupGpio();
     int lcdI2C = wiringPiI2CSetup(0x27);
     int lightI2C = wiringPiI2CSetup(0x23);
+    int tempI2C = wiringPiI2CSetup(0x99);
+    int humI2C = wiringPiI2CSetup(0x99);
+ 
     if(lcdI2C == -1){
         error = true;
         printf("Problem with LCD\n");
@@ -37,6 +40,18 @@ void initState(struct machine* machina){
     }else{
         machina->p_to_memory[1] = lightI2C;
     }
+    if(tempI2C == -1){
+        error = true;
+        printf("Problem with Temperature Sensor\n");
+    }else{
+        machina->p_to_memory[2] = tempI2C;
+    }
+    if(humI2C == -1){
+        error = true;
+        printf("Problem with Humidity Sensor\n");
+    }else{
+        machina->p_to_memory[3] = humI2C;
+    }
     const int keyboardPins[8] = {17,27,22,23,24,12,13,16};
     for(int i=0; i<8; i++){
         pinMode(keyboardPins[i], i>3?INPUT:OUTPUT);
@@ -48,7 +63,29 @@ void initState(struct machine* machina){
         machina -> next_state = 2;
     }
 }
-void measureTempState(struct machine* machina){
+void measureTempState(struct machine* machina)
+{
+
+    int tempI2C = machina->p_to_memory[2];
+    if(machina->p_to_memory[48]==0){
+        wiringPiI2CWrite(tempI2C, 0x99);
+        clock_t *timer = malloc(sizeof(*timer));
+        if (timer != NULL) {
+            *timer = clock();
+            machina->p_to_pointer_memory[1] = timer;
+            machina->p_to_memory[48] = 1;
+        }
+    }else{
+        clock_t time2 = clock();
+        clock_t time1 = *(clock_t*)(machina->p_to_pointer_memory[1]);
+        if((double)((time2-time1)/CLOCKS_PER_SEC)>0.2){
+            uint16_t value = wiringPiI2CReadReg16(tempI2C, 0x99);
+            machina->p_to_memory[49] = value;
+            free(machina->p_to_pointer_memory[1]);
+            machina->p_to_memory[48] = 0;
+        }
+    }
+  
 }
 void measureLightState(struct machine *machina)
 {
@@ -68,6 +105,28 @@ void measureLightState(struct machine *machina)
             uint16_t value = wiringPiI2CReadReg16(lightI2C, 0x00);
             machina->p_to_memory[33]=(((value & 0xFF) << 8) | (value >> 8))/1.2;
             free(machina->p_to_pointer_memory[0]);
+	    machina->p_to_pointer_memory[48] = 0;
+        }
+    }
+}
+void measureHumState(struct machine* machina){
+    int humI2C = machina->p_to_memory[3];
+    if(machina->p_to_memory[64]==0){
+        wiringPiI2CWrite(humI2C, 0x99);
+        clock_t *timer = malloc(sizeof(*timer));
+        if (timer != NULL) {
+            *timer = clock();
+            machina->p_to_pointer_memory[2] = timer;
+            machina->p_to_memory[64] = 1;
+        }
+    }else{
+        clock_t time2 = clock();
+        clock_t time1 = *(clock_t*)(machina->p_to_pointer_memory[2]);
+        if((double)((time2-time1)/CLOCKS_PER_SEC)>0.2){
+            uint16_t value = wiringPiI2CReadReg16(humI2C, 0x99);
+            machina->p_to_memory[65] = value;
+            free(machina->p_to_pointer_memory[2]);
+            machina->p_to_memory[64] = 0;
         }
     }
 }
