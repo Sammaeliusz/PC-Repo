@@ -50,7 +50,7 @@ void fragment() {
 		vec2 dis_dir = normalize(bh_p - SCREEN_UV) * 0.5;
 		float f =  1.0 - fresnel(0.5, NORMAL, VIEW);
 		
-		float fov = atan(-1.0 / PROJECTION_MATRIX[1][1] * 2.0);
+		float fov = atan(1.0 / PROJECTION_MATRIX[1][1] * 2.0);
 		float dist = distance(CAMERA_POSITION_WORLD, NODE_POSITION_WORLD);
 		float s = (2.0 * dist * tan(fov * 0.5)) / scale;
 		
