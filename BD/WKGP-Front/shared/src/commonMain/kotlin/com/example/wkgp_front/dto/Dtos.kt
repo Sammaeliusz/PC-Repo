@@ -20,6 +20,12 @@ data class RegisterRequest(
 )
 
 @Serializable
+data class AuthResponse(
+    val token: String,
+    val player: PlayerResponse
+)
+
+@Serializable
 data class PlayerResponse(
     val id: Int,
     val email: String,

@@ -1,6 +1,7 @@
 package com.example.wkgp_front.api
 
 import com.example.wkgp_front.dto.AddGameToCollectionRequest
+import com.example.wkgp_front.dto.AuthResponse
 import com.example.wkgp_front.dto.BoardGameResponse
 import com.example.wkgp_front.dto.BorrowingResponse
 import com.example.wkgp_front.dto.CreateBorrowingRequest
@@ -33,11 +34,20 @@ class GameService {
                 contentType(ContentType.Application.Json)
                 setBody(LoginRequest(email, pin))
             }
-            if (!response.status.isSuccess()) return null
-            val token = response.body<String>()
-            ApiClient.jwtToken = token
-            token
+
+            if (!response.status.isSuccess()) {
+                println("Login failed with status: ${response.status}")
+                return null
+            }
+
+            val authResponse = response.body<AuthResponse>()
+
+            ApiClient.jwtToken = authResponse.token
+
+            println("Successfully logged in! Token saved: ${authResponse.token}")
+            authResponse.token
         } catch (e: Exception) {
+            println("Login exception caught: ${e.message}")
             e.printStackTrace()
             null
         }
@@ -64,7 +74,9 @@ class GameService {
 
     suspend fun getPublicGames(): List<BoardGameResponse> {
         return try {
-            ApiClient.client.get("games").body()
+            val response = ApiClient.client.get("games")
+            if (!response.status.isSuccess()) return emptyList()
+            response.body()
         } catch (e: Exception) {
             e.printStackTrace()
             emptyList()
@@ -73,7 +85,9 @@ class GameService {
 
     suspend fun getPlayers(): List<PlayerResponse> {
         return try {
-            ApiClient.client.get("players").body()
+            val response = ApiClient.client.get("players")
+            if (!response.status.isSuccess()) return emptyList()
+            response.body()
         } catch (e: Exception) {
             e.printStackTrace()
             emptyList()
@@ -82,7 +96,9 @@ class GameService {
 
     suspend fun getMe(): PlayerResponse? {
         return try {
-            ApiClient.client.get("players/me").body<PlayerResponse>()
+            val response = ApiClient.client.get("players/me")
+            if (!response.status.isSuccess()) return null
+            response.body<PlayerResponse>()
         } catch (e: Exception) {
             e.printStackTrace()
             null
