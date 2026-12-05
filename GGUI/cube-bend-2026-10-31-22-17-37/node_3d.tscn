@@ -88,7 +88,6 @@ camera_attributes = SubResource("CameraAttributesPractical_jpqg3")
 compositor = SubResource("Compositor_2ikhr")
 
 [node name="Przestrzeń" type="Node3D" parent="." unique_id=859635590]
-transform = Transform3D(0.5, 0.3, 0, 0, 0.1, 0, 1, 0, 0.5, 0, 0, 0)
 rotation_edit_mode = 2
 
 [node name="Camera3D" type="Camera3D" parent="Przestrzeń" unique_id=1534776879]
