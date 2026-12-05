@@ -53,6 +53,124 @@ fun CollectionScreen(
     gameService: GameService,
     onRefresh: () -> Unit
 ) {
+    val scope = rememberCoroutineScope()
+    var showForm by remember { mutableStateOf(false) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+
+    val nameState = rememberTextFieldState()
+    val weightState = rememberTextFieldState()
+    val minPState = rememberTextFieldState()
+    val maxPState = rememberTextFieldState()
+    val timeState = rememberTextFieldState()
+    val genreState = rememberTextFieldState()
+    val ratingState = rememberTextFieldState()
+    val tagsState = rememberTextFieldState()
+    var isCoop by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Game Collection (${instances.size})", style = MaterialTheme.typography.h5)
+            Row {
+                Button(onClick = { showForm = !showForm }) {
+                    Text(if (showForm) "Close Form" else "+ Add Game")
+                }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = onRefresh) { Text("Refresh") }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+
+        if (showForm) {
+            Card(Modifier.fillMaxWidth().padding(bottom = 12.dp), elevation = 4.dp) {
+                Column(Modifier.padding(16.dp)) {
+                    Text("Add Game to Collection", style = MaterialTheme.typography.h6)
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        OutlinedTextField(state = nameState, label = { Text("Name") }, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedTextField(state = genreState, label = { Text("Genre") }, modifier = Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth()) {
+                        OutlinedTextField(state = weightState, label = { Text("Weight (e.g. 2.5)") }, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedTextField(state = minPState, label = { Text("Min Players") }, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedTextField(state = maxPState, label = { Text("Max Players") }, modifier = Modifier.weight(1f))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(state = timeState, label = { Text("Time (HH:mm)") }, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedTextField(state = ratingState, label = { Text("Rating 1-10 (opt)") }, modifier = Modifier.weight(1f))
+                        Spacer(Modifier.width(8.dp))
+                        Checkbox(checked = isCoop, onCheckedChange = { isCoop = it })
+                        Text("Co-op")
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(state = tagsState, label = { Text("Tags (comma separated)") }, modifier = Modifier.fillMaxWidth())
+                    Spacer(Modifier.height(8.dp))
+
+                    statusMsg?.let { Text(it, color = MaterialTheme.colors.primary) }
+
+                    Button(onClick = {
+                        val weight = weightState.text.toString().toDoubleOrNull()
+                        val minP = minPState.text.toString().toIntOrNull()
+                        val maxP = maxPState.text.toString().toIntOrNull()
+                        val time = try { LocalTime.parse(timeState.text.toString().trim()) } catch (e: Exception) { null }
+
+                        if (nameState.text.isBlank() || weight == null || minP == null || maxP == null || time == null) {
+                            statusMsg = "Fill Name, Weight, Players, and Time (HH:mm) properly."
+                            return@Button
+                        }
+
+                        val tags = tagsState.text.toString().split(",").map { it.trim() }.filter { it.isNotEmpty() }
+
+                        scope.launch {
+                            if (gameService.addToCollection(
+                                    name = nameState.text.toString().trim(),
+                                    weight = weight,
+                                    minPlayers = minP,
+                                    maxPlayers = maxP,
+                                    time = time,
+                                    genre = genreState.text.toString().trim().ifEmpty { "General" },
+                                    coop = isCoop,
+                                    rating = ratingState.text.toString().toIntOrNull(),
+                                    tags = tags
+                                )) {
+                                statusMsg = "Added!"
+                                nameState.clearText()
+                                showForm = false
+                                onRefresh()
+                            } else {
+                                statusMsg = "Failed to add game."
+                            }
+                        }
+                    }) {
+                        Text("Save to Collection")
+                    }
+                }
+            }
+        }
+
+        LazyColumn {
+            items(instances) { item ->
+                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 3.dp) {
+                    Row(Modifier.padding(12.dp).fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Column {
+                            Text("${item.gameName} (Copy #${item.id})", style = MaterialTheme.typography.h6)
+                            Text("Owner ID: ${item.ownerId} | Rating: ${item.rating ?: "N/A"}")
+                            if (item.tags.isNotEmpty()) Text("Tags: ${item.tags.joinToString(", ")}")
+                        }
+                        Text(
+                            text = if (item.available) "Available" else "Borrowed",
+                            color = if (item.available) MaterialTheme.colors.primary else MaterialTheme.colors.error
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 // Play sessions history and new
