@@ -1,8 +1,6 @@
 package com.example.wkgp_front
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.*
@@ -14,28 +12,57 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.example.wkgp_front.api.ApiClient
 import com.example.wkgp_front.api.GameService
-import com.example.wkgp_front.dto.BoardGameResponse
+import com.example.wkgp_front.dto.*
+import com.example.wkgp_front.ui.*
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
+
+enum class AppTab(val title: String) {
+    CATALOG("Games Catalog"),
+    COLLECTION("Collection"),
+    PLAYS("Play Sessions"),
+    BORROWINGS("Borrowings"),
+    PREFERENCES("Preferences"),
+    STATISTICS("Statistics")
+}
 
 @Composable
 @androidx.compose.ui.tooling.preview.Preview
 fun App() {
     var isLoggedIn by remember { mutableStateOf(false) }
     var isRegisterMode by remember { mutableStateOf(false) }
+    var activeTab by remember { mutableStateOf(AppTab.CATALOG) }
+
+    // App-wide backend data
+    var currentPlayer by remember { mutableStateOf<PlayerResponse?>(null) }
+    var allPlayers by remember { mutableStateOf<List<PlayerResponse>>(emptyList()) }
     var games by remember { mutableStateOf<List<BoardGameResponse>>(emptyList()) }
+    var instances by remember { mutableStateOf<List<InstanceResponse>>(emptyList()) }
+    var plays by remember { mutableStateOf<List<PlayResponse>>(emptyList()) }
+    var borrowings by remember { mutableStateOf<List<BorrowingResponse>>(emptyList()) }
+
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
 
     val emailState = rememberTextFieldState()
     val pinState = rememberTextFieldState()
-
     val nameState = rememberTextFieldState()
     val maxWeightState = rememberTextFieldState()
-    val prefTimeState = rememberTextFieldState() // Format: HH:mm (01:30)
+    val prefTimeState = rememberTextFieldState()
 
     val coroutineScope = rememberCoroutineScope()
     val gameService = remember { GameService() }
+
+    fun refreshAllData() {
+        coroutineScope.launch {
+            currentPlayer = gameService.getCurrentPlayer()
+            allPlayers = gameService.getAllPlayers()
+            games = gameService.getPublicGames()
+            instances = gameService.getCollection()
+            plays = gameService.getPlays()
+            borrowings = gameService.getBorrowings()
+        }
+    }
 
     MaterialTheme {
         Surface(modifier = Modifier.fillMaxSize()) {
@@ -67,7 +94,6 @@ fun App() {
                                 modifier = Modifier.fillMaxWidth()
                             )
                             Spacer(modifier = Modifier.height(8.dp))
-
                             OutlinedTextField(
                                 state = pinState,
                                 label = { Text("PIN (numbers)") },
@@ -78,21 +104,20 @@ fun App() {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 OutlinedTextField(
                                     state = maxWeightState,
-                                    label = { Text("Max Game Weight (optional, e.g. 3.5)") },
+                                    label = { Text("Max Weight (opt)") },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 OutlinedTextField(
                                     state = prefTimeState,
-                                    label = { Text("Preferred Playtime (optional, HH:mm)") },
+                                    label = { Text("Pref Time HH:mm (opt)") },
                                     modifier = Modifier.fillMaxWidth()
                                 )
                             }
 
                             Spacer(modifier = Modifier.height(16.dp))
-
-                            if (errorMessage != null) {
-                                Text(errorMessage!!, color = MaterialTheme.colors.error)
+                            errorMessage?.let {
+                                Text(it, color = MaterialTheme.colors.error)
                                 Spacer(modifier = Modifier.height(8.dp))
                             }
 
@@ -100,69 +125,57 @@ fun App() {
                                 onClick = {
                                     val email = emailState.text.toString().trim()
                                     val pin = pinState.text.toString().trim().toIntOrNull()
-
                                     if (email.isBlank() || pin == null) {
-                                        errorMessage = "Enter a valid email and numeric PIN."
+                                        errorMessage = "Enter valid email and numeric PIN."
                                         return@Button
                                     }
 
                                     if (isRegisterMode) {
                                         val name = nameState.text.toString().trim()
                                         if (name.isBlank()) {
-                                            errorMessage = "Name is required for registration."
+                                            errorMessage = "Name is required."
                                             return@Button
                                         }
-
-                                        val maxWeightRaw = maxWeightState.text.toString().trim()
-                                        val maxWeight =
-                                            if (maxWeightRaw.isEmpty()) null else maxWeightRaw.toDoubleOrNull()
-                                        if (maxWeightRaw.isNotEmpty() && maxWeight == null) {
-                                            errorMessage = "Max weight must be a number (e.g. 3.5)."
-                                            return@Button
-                                        }
-
-                                        val prefTimeRaw = prefTimeState.text.toString().trim()
-                                        val prefTime = if (prefTimeRaw.isEmpty()) null else try {
-                                            LocalTime.parse(prefTimeRaw)
-                                        } catch (e: Exception) {
-                                            errorMessage =
-                                                "Preferred time must be HH:mm (e.g. 01:30)."
-                                            return@Button
+                                        val maxW = maxWeightState.text.toString().trim()
+                                            .let { if (it.isEmpty()) null else it.toDoubleOrNull() }
+                                        val pTime = prefTimeState.text.toString().trim().let {
+                                            if (it.isEmpty()) null else try {
+                                                LocalTime.parse(it)
+                                            } catch (e: Exception) {
+                                                null
+                                            }
                                         }
 
                                         isLoading = true
-                                        errorMessage = null
                                         coroutineScope.launch {
-                                            val registered = gameService.register(
-                                                email,
-                                                name,
-                                                pin,
-                                                maxWeight,
-                                                prefTime
-                                            )
-                                            if (registered) {
+                                            if (gameService.register(
+                                                    email,
+                                                    name,
+                                                    pin,
+                                                    maxW,
+                                                    pTime
+                                                )
+                                            ) {
                                                 val token = gameService.login(email, pin)
                                                 if (token != null) {
                                                     isLoggedIn = true
-                                                    games = gameService.getPublicGames()
+                                                    refreshAllData()
                                                 } else {
                                                     isRegisterMode = false
                                                     errorMessage = "Registered! Please log in."
                                                 }
                                             } else {
-                                                errorMessage =
-                                                    "Registration failed. Email may already be in use."
+                                                errorMessage = "Registration failed."
                                             }
                                             isLoading = false
                                         }
                                     } else {
                                         isLoading = true
-                                        errorMessage = null
                                         coroutineScope.launch {
                                             val token = gameService.login(email, pin)
                                             if (token != null) {
                                                 isLoggedIn = true
-                                                games = gameService.getPublicGames()
+                                                refreshAllData()
                                             } else {
                                                 errorMessage = "Login failed. Check credentials."
                                             }
@@ -173,64 +186,78 @@ fun App() {
                                 modifier = Modifier.fillMaxWidth(),
                                 enabled = !isLoading
                             ) {
-                                if (isLoading) {
-                                    CircularProgressIndicator(modifier = Modifier.size(20.dp))
-                                } else {
-                                    Text(if (isRegisterMode) "Register" else "Log In")
-                                }
+                                Text(if (isRegisterMode) "Register" else "Log In")
                             }
 
-                            Spacer(modifier = Modifier.height(8.dp))
-
-                            TextButton(
-                                onClick = {
-                                    isRegisterMode = !isRegisterMode
-                                    errorMessage = null
-                                },
-                                enabled = !isLoading
-                            ) {
-                                Text(
-                                    if (isRegisterMode) "Already have an account? Log In"
-                                    else "No account yet? Register"
-                                )
+                            TextButton(onClick = {
+                                isRegisterMode = !isRegisterMode; errorMessage = null
+                            }) {
+                                Text(if (isRegisterMode) "Already have an account? Log In" else "No account yet? Register")
                             }
                         }
                     }
                 }
             } else {
-                Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text("Board Game Catalog", style = MaterialTheme.typography.h4)
-                        Button(onClick = {
-                            isLoggedIn = false
-                            ApiClient.jwtToken = null
-                            emailState.clearText()
-                            pinState.clearText()
-                            nameState.clearText()
-                            maxWeightState.clearText()
-                            prefTimeState.clearText()
-                        }) {
-                            Text("Logout")
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
+                Row(modifier = Modifier.fillMaxSize()) {
+                    Surface(modifier = Modifier.width(210.dp).fillMaxHeight(), elevation = 4.dp) {
+                        Column(modifier = Modifier.padding(12.dp)) {
+                            Text("WKGP Manager", style = MaterialTheme.typography.h6)
+                            currentPlayer?.let {
+                                Text("Hi, ${it.name}", style = MaterialTheme.typography.caption)
+                            }
+                            Divider(modifier = Modifier.padding(vertical = 12.dp))
 
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        items(games) { game ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
-                                elevation = 4.dp
-                            ) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(text = game.name, style = MaterialTheme.typography.h6)
-                                    Text(text = "Genre: ${game.genre} | Players: ${game.minPlayers}-${game.maxPlayers}")
-                                    Text(text = "Co-op: ${game.coop} | Weight: ${game.weight}")
+                            AppTab.entries.forEach { tab ->
+                                TextButton(
+                                    onClick = { activeTab = tab },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.textButtonColors(
+                                        contentColor = if (activeTab == tab) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface
+                                    )
+                                ) {
+                                    Text(tab.title, modifier = Modifier.fillMaxWidth())
                                 }
                             }
+
+                            Spacer(modifier = Modifier.weight(1f))
+                            OutlinedButton(
+                                onClick = {
+                                    isLoggedIn = false
+                                    ApiClient.jwtToken = null
+                                    emailState.clearText()
+                                    pinState.clearText()
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Logout")
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(20.dp)) {
+                        when (activeTab) {
+                            AppTab.CATALOG -> CatalogScreen(games) { refreshAllData() }
+                            AppTab.COLLECTION -> CollectionScreen(
+                                instances,
+                                gameService
+                            ) { refreshAllData() }
+
+                            AppTab.PLAYS -> PlaysScreen(
+                                plays,
+                                games,
+                                allPlayers,
+                                gameService
+                            ) { refreshAllData() }
+
+                            AppTab.BORROWINGS -> BorrowingsScreen(
+                                borrowings,
+                                instances,
+                                allPlayers,
+                                gameService
+                            ) { refreshAllData() }
+
+                            AppTab.PREFERENCES -> PreferencesScreen(currentPlayer, gameService)
+                            AppTab.STATISTICS -> StatisticsScreen(currentPlayer, gameService)
                         }
                     }
                 }
@@ -240,7 +267,7 @@ fun App() {
 }
 
 fun main() = application {
-    Window(onCloseRequest = ::exitApplication, title = "WKGP Desktop Client") {
+    Window(onCloseRequest = ::exitApplication, title = "WKGP Board Game Manager") {
         App()
     }
 }
