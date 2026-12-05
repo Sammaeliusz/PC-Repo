@@ -199,7 +199,7 @@ class GameService {
     }
 
     suspend fun addPlay(
-        gameId: Int,
+        gameId: Int?,
         playtime: LocalTime,
         dateOfPlay: LocalDate,
         scores: List<PlayerScoreRequest>
@@ -207,7 +207,7 @@ class GameService {
         return try {
             val response = ApiClient.client.post("plays") {
                 contentType(ContentType.Application.Json)
-                setBody(CreatePlayRequest(gameId, playtime, dateOfPlay, scores))
+                setBody(CreatePlayRequest(gameId!!, playtime, dateOfPlay, scores))
             }
             response.body<PlayResponse>()
         } catch (e: Exception) {

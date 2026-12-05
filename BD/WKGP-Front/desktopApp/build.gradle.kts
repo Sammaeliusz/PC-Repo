@@ -13,6 +13,7 @@ dependencies {
     implementation(libs.kotlinx.coroutinesSwing)
     implementation(libs.kotlinx.datetime)
     implementation(libs.compose.uiToolingPreview)
+    implementation(libs.androidx.material3.desktop)
 }
 
 compose.desktop {
