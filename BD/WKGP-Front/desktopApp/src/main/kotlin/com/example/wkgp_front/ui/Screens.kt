@@ -191,25 +191,26 @@ fun PlaysScreen(
                 TextField(playerNumber)
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = { showFormP = !showFormP }) {
-                    Text(if (showFormP) "Close Form" else "+ Add Game")
+                    Text(if (showFormP) "Close Form" else "+ Add Play")
                 }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = onRefresh) { Text("Refresh") }
             }
         }
+        print(showFormP)
         if (showFormP) {
             val nameState = rememberTextFieldState()
             val playtimeState = rememberTextFieldState()
             val dateOfPlayState = rememberTextFieldState()
-            val numPlayer : Int? = playerNumber.text.toString().toIntOrNull()!!
+            val numPlayer : Int = playerNumber.text.toString().toInt()
             val playerStates = mutableListOf(rememberTextFieldState())
             val scoreStates = mutableListOf(rememberTextFieldState())
             val placeStates = mutableListOf(rememberTextFieldState())
             var statusMsg by remember { mutableStateOf<String?>(null) }
             val scope = rememberCoroutineScope()
-            if(numPlayer==null||numPlayer<0){
-                return
-            }
+            //if(numPlayer==null||numPlayer<0){
+            //    return
+            //}
             var i = 1
             while (i<numPlayer) {
                 playerStates.add(rememberTextFieldState())
@@ -258,7 +259,7 @@ fun PlaysScreen(
                                     exit = true
                                     return@forEach
                                 }
-                                scores.addLast(PlayerScoreRequest(playerStates[i].text.toString().toInt(), placeStates[i].text.toString().toInt(), it.text.toString().toInt()))
+                                scores.add(PlayerScoreRequest(playerStates[i].text.toString().toInt(), placeStates[i].text.toString().toInt(), it.text.toString().toInt()))
                             }
                             if (exit) {
                                 return@launch
