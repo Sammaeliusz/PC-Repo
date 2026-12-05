@@ -55,12 +55,15 @@ fun App() {
 
     fun refreshAllData() {
         coroutineScope.launch {
-            currentPlayer = gameService.getCurrentPlayer()
-            allPlayers = gameService.getAllPlayers()
+            currentPlayer = gameService.getMe()
+            allPlayers = gameService.getPlayers()
             games = gameService.getPublicGames()
-            instances = gameService.getCollection()
-            plays = gameService.getPlays()
-            borrowings = gameService.getBorrowings()
+            instances = gameService.getCollection(available = false)
+            plays = gameService.getPlays(null, null) //null means fetch everyone
+
+            currentPlayer?.let {
+                borrowings = gameService.getBorrowingsFrom(it.id)
+            }
         }
     }
 
