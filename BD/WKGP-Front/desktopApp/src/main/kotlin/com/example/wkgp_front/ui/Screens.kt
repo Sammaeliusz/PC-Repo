@@ -1,8 +1,7 @@
 package com.example.wkgp_front.ui
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +17,8 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.Button
 import androidx.compose.material.Card
 import androidx.compose.material.Checkbox
+import androidx.compose.material.CircularProgressIndicator
+import androidx.compose.material.Divider
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.OutlinedButton
 import androidx.compose.material.OutlinedTextField
@@ -32,37 +33,74 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.wkgp_front.api.ApiClient
 import com.example.wkgp_front.api.GameService
 import com.example.wkgp_front.dto.BoardGameResponse
 import com.example.wkgp_front.dto.BorrowingResponse
-import com.example.wkgp_front.dto.GameStatisticsReport
 import com.example.wkgp_front.dto.InstanceResponse
 import com.example.wkgp_front.dto.PlayResponse
-import com.example.wkgp_front.dto.PlayStatisticsReport
 import com.example.wkgp_front.dto.PlayerResponse
 import com.example.wkgp_front.dto.PlayerScoreRequest
-import com.example.wkgp_front.dto.TagPreferenceDto
-import com.example.wkgp_front.dto.UpdateAccountPreferencesRequest
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
-import java.time.temporal.TemporalQueries.localDate
-import java.util.Calendar
-import kotlin.math.abs
-import kotlin.time.Clock
 
-// Game Catalogue Screen
 @Composable
 fun CatalogScreen(games: List<BoardGameResponse>, onRefresh: () -> Unit) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Board Game Catalog", style = MaterialTheme.typography.h5)
+    var searchQuery by remember { mutableStateOf("") }
+    var genreFilter by remember { mutableStateOf("") }
+    var coopOnly by remember { mutableStateOf(false) }
+
+    val filteredGames = remember(games, searchQuery, genreFilter, coopOnly) {
+        games.filter { game ->
+            val matchesSearch = game.name.contains(searchQuery, ignoreCase = true) ||
+                    game.tags.any { it.contains(searchQuery, ignoreCase = true) }
+            val matchesGenre =
+                genreFilter.isBlank() || game.genre.equals(genreFilter, ignoreCase = true)
+            val matchesCoop = !coopOnly || game.coop
+            matchesSearch && matchesGenre && matchesCoop
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Board Game Catalog (${filteredGames.size}/${games.size})",
+                style = MaterialTheme.typography.h5
+            )
             Button(onClick = onRefresh) { Text("Refresh") }
         }
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = { Text("Search by name or tag") },
+                modifier = Modifier.weight(2f)
+            )
+            OutlinedTextField(
+                value = genreFilter,
+                onValueChange = { genreFilter = it },
+                label = { Text("Filter Genre") },
+                modifier = Modifier.weight(1f)
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Checkbox(checked = coopOnly, onCheckedChange = { coopOnly = it })
+                Text("Co-op")
+            }
+        }
         Spacer(Modifier.height(12.dp))
-        LazyColumn {
-            items(games) { game ->
+
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(filteredGames) { game ->
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 3.dp) {
                     Column(Modifier.padding(12.dp)) {
                         Text(game.name, style = MaterialTheme.typography.h6)
@@ -81,16 +119,18 @@ fun CatalogScreen(games: List<BoardGameResponse>, onRefresh: () -> Unit) {
     }
 }
 
-// Collection and add a new game screen
 @Composable
 fun CollectionScreen(
     instances: List<InstanceResponse>,
+    players: List<PlayerResponse>,
     gameService: GameService,
     onRefresh: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var showForm by remember { mutableStateOf(false) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var availableOnly by remember { mutableStateOf(false) }
 
     val nameState = rememberTextFieldState()
     val weightState = rememberTextFieldState()
@@ -100,17 +140,61 @@ fun CollectionScreen(
     val genreState = rememberTextFieldState()
     val ratingState = rememberTextFieldState()
     val tagsState = rememberTextFieldState()
-    var isCoop by remember { mutableStateOf(false) }
+    val isCoopState = remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Game Collection (${instances.size})", style = MaterialTheme.typography.h5)
+    val playerMap = remember(players) { players.associateBy({ it.id }, { it.name }) }
+
+    val indexedInstances = remember(instances) {
+        val counts = mutableMapOf<Int, Int>()
+        instances.map { inst ->
+            val count = counts.getOrDefault(inst.gameId, 0) + 1
+            counts[inst.gameId] = count
+            inst to count
+        }
+    }
+
+    val filteredInstances = remember(indexedInstances, searchQuery, availableOnly) {
+        indexedInstances.filter { [inst, _] ->
+            val matchesSearch = inst.gameName.contains(searchQuery, ignoreCase = true)
+            val matchesAvailability = !availableOnly || inst.available
+            matchesSearch && matchesAvailability
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Game Collection (${filteredInstances.size}/${instances.size})",
+                style = MaterialTheme.typography.h5
+            )
             Row {
                 Button(onClick = { showForm = !showForm }) {
                     Text(if (showForm) "Close Form" else "+ Add Game")
                 }
                 Spacer(Modifier.width(8.dp))
                 OutlinedButton(onClick = onRefresh) { Text("Refresh") }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                label = { Text("Filter collection by name") },
+                modifier = Modifier.weight(2f)
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                Checkbox(checked = availableOnly, onCheckedChange = { availableOnly = it })
+                Text("Available Only")
             }
         }
         Spacer(Modifier.height(12.dp))
@@ -167,7 +251,9 @@ fun CollectionScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(Modifier.width(8.dp))
-                        Checkbox(checked = isCoop, onCheckedChange = { isCoop = it })
+                        Checkbox(
+                            checked = isCoopState.value,
+                            onCheckedChange = { isCoopState.value = it })
                         Text("Co-op")
                     }
                     Spacer(Modifier.height(8.dp))
@@ -206,7 +292,7 @@ fun CollectionScreen(
                                     maxPlayers = maxP,
                                     time = time,
                                     genre = genreState.text.toString().trim().ifEmpty { "General" },
-                                    coop = isCoop,
+                                    coop = isCoopState.value,
                                     rating = ratingState.text.toString().toIntOrNull(),
                                     tags = tags
                                 )
@@ -226,8 +312,9 @@ fun CollectionScreen(
             }
         }
 
-        LazyColumn {
-            items(instances) { item ->
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(filteredInstances) { [item, instanceNum] ->
+                val ownerName = playerMap[item.ownerId] ?: "Unknown Owner"
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 3.dp) {
                     Row(
                         Modifier.padding(12.dp).fillMaxWidth(),
@@ -235,10 +322,10 @@ fun CollectionScreen(
                     ) {
                         Column {
                             Text(
-                                "${item.gameName} (Copy #${item.id})",
+                                "${item.gameName} — $instanceNum. instance",
                                 style = MaterialTheme.typography.h6
                             )
-                            Text("Owner ID: ${item.ownerId} | Rating: ${item.rating ?: "N/A"}")
+                            Text("Game ID: ${item.gameId} | Owner: $ownerName | Rating: ${item.rating ?: "N/A"}")
                             if (item.tags.isNotEmpty()) Text("Tags: ${item.tags.joinToString(", ")}")
                         }
                         Text(
@@ -252,33 +339,46 @@ fun CollectionScreen(
     }
 }
 
-// Play sessions history and new
 @Composable
 fun PlaysScreen(
     plays: List<PlayResponse>,
     games: List<BoardGameResponse>,
     players: List<PlayerResponse>,
+    currentPlayer: PlayerResponse?,
     gameService: GameService,
     onRefresh: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        var showFormP by remember { mutableStateOf(false) }
-        var playerNumberInput by remember { mutableStateOf("") }
+    var showFormP by remember { mutableStateOf(false) }
+    var playerNumberInput by remember { mutableStateOf("2") }
+    var searchQuery by remember { mutableStateOf("") }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Plays list (${plays.size})", style = MaterialTheme.typography.h5)
-            Row {
+    val filteredPlays = remember(plays, searchQuery) {
+        plays.filter { play ->
+            play.gameName.contains(searchQuery, ignoreCase = true) ||
+                    play.scores.any { it.playerName.contains(searchQuery, ignoreCase = true) }
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Plays list (${filteredPlays.size}/${plays.size})",
+                style = MaterialTheme.typography.h5
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(
                     value = playerNumberInput,
                     onValueChange = { playerNumberInput = it },
                     label = { Text("Players") },
-                    modifier = Modifier.width(100.dp)
+                    modifier = Modifier.width(90.dp)
                 )
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = {
-                    if (playerNumberInput.toIntOrNull() != null) {
-                        showFormP = !showFormP
-                    }
+                    if (playerNumberInput.toIntOrNull() != null) showFormP = !showFormP
                 }) {
                     Text(if (showFormP) "Close Form" else "+ Add Play")
                 }
@@ -286,27 +386,41 @@ fun PlaysScreen(
                 OutlinedButton(onClick = onRefresh) { Text("Refresh") }
             }
         }
-        print(showFormP)
+        Spacer(Modifier.height(8.dp))
+
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            label = { Text("Filter plays by game or player name") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+
         if (showFormP) {
             var nameInput by remember { mutableStateOf("") }
             var playtimeInput by remember { mutableStateOf("") }
             var dateOfPlayInput by remember { mutableStateOf("") }
-            val numPlayer = playerNumberInput.toIntOrNull() ?: 0
+            val numPlayer = playerNumberInput.toIntOrNull() ?: 2
 
-            val playerStates = remember(numPlayer) { List(numPlayer) { mutableStateOf("") } }
+            val playerStates = remember(numPlayer, currentPlayer) {
+                List(numPlayer) { index ->
+                    mutableStateOf(if (index == 0 && currentPlayer != null) currentPlayer.id.toString() else "")
+                }
+            }
             val scoreStates = remember(numPlayer) { List(numPlayer) { mutableStateOf("") } }
             val placeStates = remember(numPlayer) { List(numPlayer) { mutableStateOf("") } }
             var statusMsg by remember { mutableStateOf<String?>(null) }
             val scope = rememberCoroutineScope()
+            val playerMap = remember(players) { players.associateBy({ it.id }, { it.name }) }
 
             Card(Modifier.fillMaxWidth().padding(bottom = 12.dp), elevation = 4.dp) {
                 Column(Modifier.padding(16.dp)) {
-                    Text("Add Play", style = MaterialTheme.typography.h6)
+                    Text("Add Play Session", style = MaterialTheme.typography.h6)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
                         value = nameInput,
                         onValueChange = { nameInput = it },
-                        label = { Text("Name") },
+                        label = { Text("Game Name") },
                         modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(8.dp))
@@ -314,37 +428,18 @@ fun PlaysScreen(
                         OutlinedTextField(
                             value = playtimeInput,
                             onValueChange = { playtimeInput = it },
-                            label = { Text("Playtime (e.g. 01:02)") },
+                            label = { Text("Playtime (HH:MM)") },
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(Modifier.width(8.dp))
                         OutlinedTextField(
                             value = dateOfPlayInput,
                             onValueChange = { dateOfPlayInput = it },
-                            label = { Text("Date (e.g. 01.01.1970)") },
+                            label = { Text("Date (YYYY-MM-DD)") },
                             modifier = Modifier.weight(1f)
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    for (i in 1..numPlayer) {
-                        Text("Player $i ")
-                        Row(Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
-                                value = playerStates[i - 1],
-                                onValueChange = { playerStates[i - 1] = it },
-                                label = { Text("name") },
-                                modifier = Modifier.weight(3f)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            OutlinedTextField(state = scoreStates[i-1], label = { Text("score") }, modifier = Modifier.weight(2f))
-                            Spacer(Modifier.width(8.dp))
-                            OutlinedTextField(
-                                state = placeStates[i - 1],
-                                label = { Text("place") },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
 
                     if (numPlayer <= 0) {
                         Text(
@@ -353,26 +448,29 @@ fun PlaysScreen(
                         )
                     } else {
                         scoreStates.forEachIndexed { index, scoreState ->
-                            Text("Player ${index + 1}")
+                            val currentIdInt = playerStates[index].value.toIntOrNull()
+                            val resolvedName =
+                                if (currentIdInt != null) playerMap[currentIdInt] ?: "" else ""
+                            Text("Player ${index + 1} ${if (resolvedName.isNotBlank()) "($resolvedName)" else ""}")
                             Row(Modifier.fillMaxWidth()) {
                                 OutlinedTextField(
                                     value = playerStates[index].value,
                                     onValueChange = { playerStates[index].value = it },
-                                    label = { Text("name") },
+                                    label = { Text("Player ID") },
                                     modifier = Modifier.weight(1f)
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 OutlinedTextField(
                                     value = scoreState.value,
                                     onValueChange = { scoreState.value = it },
-                                    label = { Text("score") },
+                                    label = { Text("Score") },
                                     modifier = Modifier.weight(1f)
                                 )
                                 Spacer(Modifier.width(8.dp))
                                 OutlinedTextField(
                                     value = placeStates[index].value,
                                     onValueChange = { placeStates[index].value = it },
-                                    label = { Text("place") },
+                                    label = { Text("Place") },
                                     modifier = Modifier.weight(1f)
                                 )
                             }
@@ -385,34 +483,40 @@ fun PlaysScreen(
                     Button(
                         enabled = numPlayer > 0,
                         onClick = {
-                            var exit = false
                             if (nameInput.isBlank() || playtimeInput.isBlank() || dateOfPlayInput.isBlank()) {
                                 statusMsg = "Fill game name, playtime and date of play properly."
                                 return@Button
                             }
                             scope.launch {
                                 val gameId: Int? = gameService.findGameByName(nameInput)?.id
-                                val playtime = LocalTime.parse(playtimeInput)
-                                val dateOfPlay = LocalDate.parse(dateOfPlayInput)
-                                val scores: MutableList<PlayerScoreRequest> = mutableListOf()
-
-                                scoreStates.forEachIndexed { index, scoreState ->
-                                    if (playerStates[index].value.isBlank() || scoreState.value.isBlank() || placeStates[index].value.isBlank()) {
-                                        statusMsg = "Fill scores properly."
-                                        exit = true
-                                        return@forEachIndexed
-                                    }
-                                    scores.add(
-                                        PlayerScoreRequest(
-                                            playerStates[index].value.toInt(),
-                                            placeStates[index].value.toInt(),
-                                            scoreState.value.toInt()
-                                        )
-                                    )
-                                }
-                                if (exit) {
+                                val timeToParse =
+                                    if (playtimeInput.length == 5) "$playtimeInput:00" else playtimeInput
+                                val playtime = try {
+                                    LocalTime.parse(timeToParse)
+                                } catch (e: Exception) {
+                                    statusMsg = "Invalid playtime format. Use HH:MM"
                                     return@launch
                                 }
+                                val dateOfPlay = try {
+                                    LocalDate.parse(dateOfPlayInput)
+                                } catch (e: Exception) {
+                                    statusMsg = "Invalid date format. Use YYYY-MM-DD"
+                                    return@launch
+                                }
+
+                                val scores: MutableList<PlayerScoreRequest> = mutableListOf()
+                                for (i in 0 until numPlayer) {
+                                    val pId = playerStates[i].value.toIntOrNull()
+                                    val sc = scoreStates[i].value.toIntOrNull()
+                                    val pl = placeStates[i].value.toIntOrNull()
+                                    if (pId == null || sc == null || pl == null) {
+                                        statusMsg =
+                                            "Fill all player IDs, scores, and places correctly."
+                                        return@launch
+                                    }
+                                    scores.add(PlayerScoreRequest(pId, pl, sc))
+                                }
+
                                 if (gameService.addPlay(
                                         gameId,
                                         playtime,
@@ -421,30 +525,29 @@ fun PlaysScreen(
                                     ) != null
                                 ) {
                                     statusMsg = "Added!"
-                                    nameInput = ""
                                     showFormP = false
                                     onRefresh()
                                 } else {
-                                    statusMsg = "Failed to add play."
+                                    statusMsg = "Failed to add play session."
                                 }
                             }
                         }
                     ) {
-                        Text("Save to Collection")
+                        Text("Save Play")
                     }
-
                 }
             }
         }
-        Spacer(Modifier.height(12.dp))
-        LazyColumn {
-            items(plays) { play ->
+        Spacer(Modifier.height(8.dp))
+
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(filteredPlays) { play ->
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 3.dp) {
                     Column(Modifier.padding(12.dp)) {
                         Text(play.gameName, style = MaterialTheme.typography.h6)
-                        Text("Play was on: ${play.dateOfPlay} and last: ${play.playtime}")
-                        for (score in play.scores) {
-                            Text("Player: ${score.playerName} got ${score.points} points and get ${score.place} place")
+                        Text("Played on: ${play.dateOfPlay} | Duration: ${play.playtime}")
+                        for ((playerId, playerName, place, points) in play.scores) {
+                            Text("• Player: $playerName | Points: $points | Place: $place")
                         }
                     }
                 }
@@ -453,20 +556,39 @@ fun PlaysScreen(
     }
 }
 
-// Screen for handling borrowings
 @Composable
 fun BorrowingsScreen(
+    instances: List<InstanceResponse>,
+    players: List<PlayerResponse>,
+    currentPlayer: PlayerResponse?,
     gameService: GameService,
-    currentUserId: Int
+    onRefresh: () -> Unit
 ) {
-    var borrowings by remember { mutableStateOf<List<BorrowingResponse>>(emptyList()) }
+    var lentBorrowings by remember { mutableStateOf<List<BorrowingResponse>>(emptyList()) }
+    var receivedBorrowings by remember { mutableStateOf<List<BorrowingResponse>>(emptyList()) }
     var instanceIdInput by remember { mutableStateOf("") }
     var borrowerIdInput by remember { mutableStateOf("") }
+    var borrowDateInput by remember { mutableStateOf("") }
+    var returnDateInput by remember { mutableStateOf("") }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(Unit) {
-        borrowings = gameService.getBorrowingsFrom(currentUserId)
+    val loadBorrowings = {
+        if (currentPlayer != null) {
+            scope.launch {
+                lentBorrowings = gameService.getBorrowingsFrom(currentPlayer.id)
+                receivedBorrowings = gameService.getBorrowingsTo(currentPlayer.id)
+            }
+        }
+    }
+
+    LaunchedEffect(currentPlayer) {
+        loadBorrowings()
+    }
+
+    val allBorrowingsSorted = remember(lentBorrowings, receivedBorrowings) {
+        val combined = (lentBorrowings + receivedBorrowings).distinctBy { it.id }
+        combined.sortedWith(compareBy(nullsLast()) { it.returnDate })
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
@@ -492,18 +614,52 @@ fun BorrowingsScreen(
                     )
                 }
                 Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = borrowDateInput,
+                        onValueChange = { borrowDateInput = it },
+                        label = { Text("Borrow Date (YYYY-MM-DD)") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = returnDateInput,
+                        onValueChange = { returnDateInput = it },
+                        label = { Text("Return Date (opt YYYY-MM-DD)") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
                 Button(onClick = {
                     val instanceId = instanceIdInput.toIntOrNull()
                     val borrowerId = borrowerIdInput.toIntOrNull()
-                    if (instanceId != null && borrowerId != null) {
+                    val bDate = try {
+                        LocalDate.parse(borrowDateInput.trim())
+                    } catch (e: Exception) {
+                        null
+                    }
+                    val rDate = if (returnDateInput.isBlank()) null else try {
+                        LocalDate.parse(returnDateInput.trim())
+                    } catch (e: Exception) {
+                        null
+                    }
+
+                    if (instanceId != null && borrowerId != null && bDate != null) {
                         scope.launch {
-                            val today = LocalDate(2026, 12, 6) // Or use kotlinx-datetime clock
-                            val res = gameService.createBorrowing(instanceId, borrowerId, today, null)
-                            statusMsg = if (res != null) "Borrowing recorded!" else "Failed to record borrowing."
-                            if (res != null) borrowings = gameService.getBorrowingsFrom(currentUserId)
+                            val res =
+                                gameService.createBorrowing(instanceId, borrowerId, bDate, rDate)
+                            statusMsg =
+                                if (res != null) "Borrowing recorded successfully!" else "Failed to record borrowing."
+                            if (res != null) {
+                                instanceIdInput = ""
+                                borrowerIdInput = ""
+                                borrowDateInput = ""
+                                returnDateInput = ""
+                                loadBorrowings()
+                                onRefresh()
+                            }
                         }
                     } else {
-                        statusMsg = "Invalid IDs provided."
+                        statusMsg = "Please provide valid IDs and a valid borrow date (YYYY-MM-DD)."
                     }
                 }) {
                     Text("Lend Game")
@@ -512,10 +668,14 @@ fun BorrowingsScreen(
         }
 
         Spacer(Modifier.height(12.dp))
-        Text("Active Lendings", style = MaterialTheme.typography.subtitle1)
+        Text(
+            "Active & Past Borrowings (Sorted by Soonest Return)",
+            style = MaterialTheme.typography.subtitle1
+        )
 
         LazyColumn(modifier = Modifier.weight(1f)) {
-            items(borrowings) { borrowing ->
+            items(allBorrowingsSorted) { borrowing ->
+                val isMyLending = currentPlayer != null && borrowing.ownerId == currentPlayer.id
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 1.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -523,19 +683,29 @@ fun BorrowingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
-                            Text("Instance ID: ${borrowing.instanceId}", style = MaterialTheme.typography.subtitle2)
-                            Text("Borrowed on: ${borrowing.borrowDate}")
+                            Text(
+                                "Game: ${borrowing.gameName} [${if (isMyLending) "Lent out" else "Borrowed by me"}]",
+                                style = MaterialTheme.typography.subtitle2
+                            )
+                            Text("Instance ID: ${borrowing.instanceId} | Borrowed: ${borrowing.borrowDate}")
+                            Text(
+                                "Due Return: ${borrowing.returnDate ?: "No due date"}",
+                                color = if (borrowing.returnDate != null) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface
+                            )
                         }
-                        Button(onClick = {
-                            scope.launch {
-                                val today = LocalDate(2026, 12, 6)
-                                val updated = gameService.returnBorrowing(borrowing.id, today)
-                                if (updated != null) {
-                                    borrowings = gameService.getBorrowingsFrom(currentUserId)
+                        if (isMyLending && borrowing.returnDate != null) {
+                            Button(onClick = {
+                                scope.launch {
+                                    val today = LocalDate(2026, 12, 6)
+                                    val updated = gameService.returnBorrowing(borrowing.id, today)
+                                    if (updated != null) {
+                                        loadBorrowings()
+                                        onRefresh()
+                                    }
                                 }
+                            }) {
+                                Text("Return")
                             }
-                        }) {
-                            Text("Return")
                         }
                     }
                 }
@@ -546,51 +716,107 @@ fun BorrowingsScreen(
     }
 }
 
-// Preferences and friends
 @Composable
 fun FriendsAndPreferencesScreen(
+    currentPlayer: PlayerResponse?,
     gameService: GameService,
     onRefresh: () -> Unit
 ) {
     var friends by remember { mutableStateOf<List<PlayerResponse>>(emptyList()) }
-    var friendIdInput by remember { mutableStateOf("") }
-    var maxWeightInput by remember { mutableStateOf("") }
+    var allPlayers by remember { mutableStateOf<List<PlayerResponse>>(emptyList()) }
+    var friendNameInput by remember { mutableStateOf("") }
     var statusMsg by remember { mutableStateOf<String?>(null) }
+    var maxWeightInput by remember { mutableStateOf(currentPlayer?.maxWeight?.toString() ?: "") }
+    var prefTimeInput by remember { mutableStateOf(currentPlayer?.prefTime?.toString() ?: "") }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         friends = gameService.getMyFriends()
+        allPlayers = gameService.getPlayers()
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         Text("Friends & Preferences", style = MaterialTheme.typography.h5)
         Spacer(Modifier.height(12.dp))
 
-        // Add Friend Section
         Card(Modifier.fillMaxWidth(), elevation = 2.dp) {
             Column(Modifier.padding(12.dp)) {
-                Text("Add Friend", style = MaterialTheme.typography.h6)
+                Text("My Preferences (Registration Settings)", style = MaterialTheme.typography.h6)
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
-                        value = friendIdInput,
-                        onValueChange = { friendIdInput = it },
-                        label = { Text("Friend Player ID") },
+                        value = maxWeightInput,
+                        onValueChange = { maxWeightInput = it },
+                        label = { Text("Max Weight (opt)") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = prefTimeInput,
+                        onValueChange = { prefTimeInput = it },
+                        label = { Text("Pref Time HH:mm (opt)") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = {
+                    val mw = maxWeightInput.toDoubleOrNull()
+                    val pt = if (prefTimeInput.isBlank()) null else try {
+                        LocalTime.parse(prefTimeInput.trim())
+                    } catch (e: Exception) {
+                        null
+                    }
+                    scope.launch {
+                        val success = gameService.changePreferences(
+                            maxWeight = mw,
+                            prefTime = pt,
+                            tagPreferences = emptyList()
+                        )
+                        statusMsg =
+                            if (success) "Preferences updated successfully!" else "Failed to update preferences."
+                        if (success) onRefresh()
+                    }
+                }) {
+                    Text("Save Preferences")
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Card(Modifier.fillMaxWidth(), elevation = 2.dp) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Add Friend by Name", style = MaterialTheme.typography.h6)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = friendNameInput,
+                        onValueChange = { friendNameInput = it },
+                        label = { Text("Friend Name") },
                         modifier = Modifier.weight(1f)
                     )
                     Button(onClick = {
-                        val id = friendIdInput.toIntOrNull()
-                        if (id != null) {
+                        val targetPlayer = allPlayers.firstOrNull {
+                            it.name.equals(
+                                friendNameInput.trim(),
+                                ignoreCase = true
+                            )
+                        }
+                        if (targetPlayer != null) {
                             scope.launch {
-                                val success = gameService.addFriend(id)
-                                statusMsg = if (success) "Friend added successfully!" else "Failed to add friend."
-                                if (success) friends = gameService.getMyFriends()
+                                val success = gameService.addFriend(targetPlayer.id)
+                                statusMsg =
+                                    if (success) "Friend added successfully!" else "Failed to add friend."
+                                if (success) {
+                                    friends = gameService.getMyFriends()
+                                    friendNameInput = ""
+                                    onRefresh()
+                                }
                             }
                         } else {
-                            statusMsg = "Enter a valid ID."
+                            statusMsg = "Player with name '$friendNameInput' not found."
                         }
                     }) {
-                        Text("Add")
+                        Text("Add Friend")
                     }
                 }
             }
@@ -618,85 +844,112 @@ fun FriendsAndPreferencesScreen(
 }
 
 @Composable
-fun PreferencesScreen(currentPlayer: PlayerResponse?, gameService: GameService,onRefresh: () -> Unit) {
-
+fun PreferencesScreen(
+    currentPlayer: PlayerResponse?,
+    gameService: GameService,
+    onRefresh: () -> Unit
+) {
+    FriendsAndPreferencesScreen(currentPlayer, gameService, onRefresh)
 }
 
-// Statistics screen
 @Composable
-fun StatisticsScreen(currentPlayer: PlayerResponse?, gameService: GameService,onRefresh: () -> Unit) {
+fun StatisticsScreen(
+    currentPlayer: PlayerResponse?,
+    gameService: GameService,
+    onRefresh: () -> Unit
+) {
+    var allPlayers by remember { mutableStateOf<List<PlayerResponse>>(emptyList()) }
+    var allInstances by remember { mutableStateOf<List<InstanceResponse>>(emptyList()) }
+    var allPlays by remember { mutableStateOf<List<PlayResponse>>(emptyList()) }
+    var friendsMap by remember { mutableStateOf(emptyMap<Int, List<PlayerResponse>>()) }
+    var borrowingsList by remember { mutableStateOf<List<BorrowingResponse>>(emptyList()) }
+    var isLoading by remember { mutableStateOf(true) }
     val scope = rememberCoroutineScope()
-    var statType by remember { mutableStateOf(false) }
-    var statusMsg by remember { mutableStateOf<String?>(null) }
-    val gameName = rememberTextFieldState()
-    val fromDate = rememberTextFieldState()
-    val toDate = rememberTextFieldState(initialText = Calendar.getInstance().time.toString())
-    var playStatistics: PlayStatisticsReport? = null
-    var gameStatistics : GameStatisticsReport? = null
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().height(100.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("${if (statType) "Games" else "Plays"} Statistics", style = MaterialTheme.typography.h5)
 
+    LaunchedEffect(currentPlayer) {
+        scope.launch {
+            isLoading = true
+            allPlayers = gameService.getPlayers()
+            allInstances = gameService.getCollection(available = null)
+            allPlays = gameService.getPlays(null, null)
+            borrowingsList = gameService.getBorrowingsFrom(currentPlayer?.id ?: 0)
+
+            val fMap = mutableMapOf<Int, List<PlayerResponse>>()
+            if (currentPlayer != null) {
+                fMap[currentPlayer.id] = gameService.getMyFriends()
+            }
+            friendsMap = fMap
+            isLoading = false
+        }
+    }
+
+    val sortedPlayers = remember(allPlayers, currentPlayer) {
+        if (currentPlayer == null) allPlayers
+        else listOf(currentPlayer) + allPlayers.filter { it.id != currentPlayer.id }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Statistics Dashboard", style = MaterialTheme.typography.h5)
+            Button(onClick = onRefresh) { Text("Refresh") }
         }
         Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Button(onClick = { statType = !statType }) {
-                Text("Change statistics type")
-            }
-            Spacer(Modifier.width(8.dp))
-            OutlinedTextField(gameName, label = { Text("Game name") }, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            OutlinedTextField(fromDate, label = { Text("From:") }, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            OutlinedTextField(toDate, label = { Text("To:") }, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = {
-                scope.launch {
-                    val gameId = if (gameName.text.isNotBlank()) {
-                        gameService.findGameByName(gameName.text.toString())?.id ?: return@launch
-                    } else {
-                        null
-                    }
-                    if(toDate.text.isBlank()||fromDate.text.isBlank()) {
-                        return@launch
-                    }
-                    playStatistics = gameService.getPlayStatistics(
-                        gameId,
-                        LocalDate.parse(fromDate.text.toString().trim()),
-                        LocalDate.parse(toDate.text.toString().trim())
-                    )
-                    gameStatistics = gameService.getGameStatistics(
-                        currentPlayer!!.id,
-                        gameId,
-                        LocalDate.parse(fromDate.text.toString().trim()),
-                        LocalDate.parse(toDate.text.toString().trim())
-                    )
-                }
-            }) { Text("Refresh") }
-        }
-        if (statType && gameStatistics != null) {
-            Spacer(Modifier.height(12.dp))
-            LazyColumn {
-                items(gameStatistics!!.items) { item ->
-                    Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 3.dp) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(item.gameName, style = MaterialTheme.typography.h6)
-                            Text("Copies owned: ${item.copiesOwned} with average rating: ${item.averageRating}.")
-                            Text("Game was played ${item.totalPlays} times, and borrowed ${item.totalBorrowings} times.")
-                        }
-                    }
-                }
 
+        if (isLoading) {
+            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator()
             }
         } else {
-            if (playStatistics != null) {
-                Spacer(Modifier.height(12.dp))
-                Text("Between ${playStatistics!!.from} and ${playStatistics!!.to} players played ${playStatistics!!.totalPlays} times for ${playStatistics!!.averagePlaytimeMinutes} minutes.")
-                LazyColumn {
-                    items(playStatistics!!.playerBreakdown) { play ->
-                        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 3.dp) {
-                            Column(Modifier.padding(12.dp)) {
-                                Text("Player ${play.playerName} played ${play.gamesPlayed} games, wined ${play.wins} games ang get avarage of ${play.averagePoints} points.")
+            LazyColumn(modifier = Modifier.weight(1f)) {
+                items(sortedPlayers) { player ->
+                    val isMe = currentPlayer != null && player.id == currentPlayer.id
+                    val gamesOwned = allInstances.count { it.ownerId == player.id }
+                    val friendCount = friendsMap[player.id]?.size ?: 0
+
+                    var wins = 0
+                    var losses = 0
+                    allPlays.forEach { play ->
+                        play.scores.forEach { score ->
+                            if (score.playerId == player.id) {
+                                if (score.place == 1) wins++ else losses++
+                            }
+                        }
+                    }
+
+                    val lentCount = borrowingsList.count { it.ownerId == player.id }
+                    val borrowedCount = borrowingsList.count { it.borrowerId == player.id }
+
+                    Card(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        elevation = if (isMe) 6.dp else 2.dp,
+                        backgroundColor = if (isMe) MaterialTheme.colors.primary.copy(alpha = 0.08f) else MaterialTheme.colors.surface
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text(
+                                text = "${player.name} ${if (isMe) "(You — Logged In)" else ""}",
+                                style = MaterialTheme.typography.h6
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Divider()
+                            Spacer(Modifier.height(6.dp))
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text("🏆 Wins: $wins")
+                                    Text("❌ Losses (Not Won): $losses")
+                                    Text("📦 Games Owned: $gamesOwned")
+                                }
+                                Column {
+                                    Text("👥 Friends: $friendCount")
+                                    Text("📤 Games Lent: $lentCount")
+                                    Text("📥 Games Borrowed: $borrowedCount")
+                                }
                             }
                         }
                     }

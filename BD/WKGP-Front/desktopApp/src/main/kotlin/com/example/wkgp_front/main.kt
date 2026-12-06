@@ -1,10 +1,33 @@
 package com.example.wkgp_front
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
-import androidx.compose.material.*
-import androidx.compose.runtime.*
+import androidx.compose.material.Button
+import androidx.compose.material.ButtonDefaults
+import androidx.compose.material.Card
+import androidx.compose.material.Divider
+import androidx.compose.material.MaterialTheme
+import androidx.compose.material.OutlinedButton
+import androidx.compose.material.OutlinedTextField
+import androidx.compose.material.Surface
+import androidx.compose.material.Text
+import androidx.compose.material.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -12,8 +35,17 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.example.wkgp_front.api.ApiClient
 import com.example.wkgp_front.api.GameService
-import com.example.wkgp_front.dto.*
-import com.example.wkgp_front.ui.*
+import com.example.wkgp_front.dto.BoardGameResponse
+import com.example.wkgp_front.dto.BorrowingResponse
+import com.example.wkgp_front.dto.InstanceResponse
+import com.example.wkgp_front.dto.PlayResponse
+import com.example.wkgp_front.dto.PlayerResponse
+import com.example.wkgp_front.ui.BorrowingsScreen
+import com.example.wkgp_front.ui.CatalogScreen
+import com.example.wkgp_front.ui.CollectionScreen
+import com.example.wkgp_front.ui.FriendsAndPreferencesScreen
+import com.example.wkgp_front.ui.PlaysScreen
+import com.example.wkgp_front.ui.StatisticsScreen
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
 
@@ -57,11 +89,13 @@ fun App() {
             currentPlayer = gameService.getMe()
             allPlayers = gameService.getPlayers()
             games = gameService.getPublicGames()
-            instances = gameService.getCollection(available = false)
-            plays = gameService.getPlays(null, null) //null means fetch everyone
+            instances = gameService.getCollection(available = null)
+            plays = gameService.getPlays(null, null)
 
             currentPlayer?.let {
-                borrowings = gameService.getBorrowingsFrom(it.id)
+                val fromBorrowings = gameService.getBorrowingsFrom(it.id)
+                val toBorrowings = gameService.getBorrowingsTo(it.id)
+                borrowings = (fromBorrowings + toBorrowings).distinctBy { b -> b.id }
             }
         }
     }
@@ -143,7 +177,7 @@ fun App() {
                                         val pTime = prefTimeState.text.toString().trim().let {
                                             if (it.isEmpty()) null else try {
                                                 LocalTime.parse(it)
-                                            } catch (e: Exception) {
+                                            } catch (_: Exception) {
                                                 null
                                             }
                                         }
@@ -237,30 +271,40 @@ fun App() {
                     }
 
                     Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(20.dp)) {
-//                        when (activeTab) {
-//                            AppTab.CATALOG -> CatalogScreen(games) { refreshAllData() }
-//                            AppTab.COLLECTION -> CollectionScreen(
-//                                instances,
-//                                gameService
-//                            ) { refreshAllData() }
-//
-//                            AppTab.PLAYS -> PlaysScreen(
-//                                plays,
-//                                games,
-//                                allPlayers,
-//                                gameService
-//                            ) { refreshAllData() }
-//
-//                            AppTab.BORROWINGS -> BorrowingsScreen(
-//                                borrowings,
-//                                instances,
-//                                allPlayers,
-//                                gameService
-//                            ) { refreshAllData() }
-//
-//                            AppTab.PREFERENCES -> FriendsAndPreferencesScreen(currentPlayer, gameService){ refreshAllData() }
-//                            AppTab.STATISTICS -> StatisticsScreen(currentPlayer, gameService){ refreshAllData() }
-//                        }
+                        when (activeTab) {
+                            AppTab.CATALOG -> CatalogScreen(games) { refreshAllData() }
+
+                            AppTab.COLLECTION -> CollectionScreen(
+                                instances = instances,
+                                players = allPlayers,
+                                gameService = gameService
+                            ) { refreshAllData() }
+
+                            AppTab.PLAYS -> PlaysScreen(
+                                plays = plays,
+                                games = games,
+                                players = allPlayers,
+                                currentPlayer = currentPlayer,
+                                gameService = gameService
+                            ) { refreshAllData() }
+
+                            AppTab.BORROWINGS -> BorrowingsScreen(
+                                instances = instances,
+                                players = allPlayers,
+                                currentPlayer = currentPlayer,
+                                gameService = gameService
+                            ) { refreshAllData() }
+
+                            AppTab.PREFERENCES -> FriendsAndPreferencesScreen(
+                                currentPlayer = currentPlayer,
+                                gameService = gameService
+                            ) { refreshAllData() }
+
+                            AppTab.STATISTICS -> StatisticsScreen(
+                                currentPlayer = currentPlayer,
+                                gameService = gameService
+                            ) { refreshAllData() }
+                        }
                     }
                 }
             }

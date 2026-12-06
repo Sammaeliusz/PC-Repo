@@ -139,7 +139,7 @@ class GameService {
         }
     }
 
-    suspend fun getCollection(available: Boolean): List<InstanceResponse> {
+    suspend fun getCollection(available: Boolean?): List<InstanceResponse> {
         return try {
             ApiClient.client.get("collection").body<List<InstanceResponse>>()
         } catch (e: Exception) {
