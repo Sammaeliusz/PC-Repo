@@ -697,10 +697,23 @@ fun BorrowingsScreen(
                                 color = if (borrowing.returnDate != null) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface
                             )
                         }
-                        if (isMyLending && borrowing.returnDate != null) {
+                        val today = LocalDate(2026, 12, 6)
+                        if(isMyLending && borrowing.returnDate == null) {
                             Button(onClick = {
                                 scope.launch {
-                                    val today = LocalDate(2026, 12, 6)
+                                    val updated = gameService.returnBorrowing(borrowing.id, today)
+                                    if (updated != null) {
+                                        loadBorrowings()
+                                        onRefresh()
+                                    }
+                                }
+                            }) {
+                                Text("Return")
+                            }
+                        }
+                        if (isMyLending && borrowing.returnDate!! > today) {
+                            Button(onClick = {
+                                scope.launch {
                                     val updated = gameService.returnBorrowing(borrowing.id, today)
                                     if (updated != null) {
                                         loadBorrowings()

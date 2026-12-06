@@ -300,7 +300,7 @@ class GameService {
 
     suspend fun getBorrowingsFrom(ownerId: Int): List<BorrowingResponse> {
         return try {
-            ApiClient.client.get("borrowings/from?ownerId=$ownerId").body<List<BorrowingResponse>>()
+            ApiClient.client.get("borrowings/from/$ownerId").body<List<BorrowingResponse>>()
         } catch (e: Exception) {
             e.printStackTrace()
             emptyList()
@@ -309,7 +309,7 @@ class GameService {
 
     suspend fun getBorrowingsTo(borrowerId: Int): List<BorrowingResponse> {
         return try {
-            ApiClient.client.get("borrowings/to?borrowerId=$borrowerId")
+            ApiClient.client.get("borrowings/to/$borrowerId")
                 .body<List<BorrowingResponse>>()
         } catch (e: Exception) {
             e.printStackTrace()
