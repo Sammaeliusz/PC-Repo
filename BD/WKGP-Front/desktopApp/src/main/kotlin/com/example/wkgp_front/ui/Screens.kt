@@ -489,6 +489,10 @@ fun PlaysScreen(
                             }
                             scope.launch {
                                 val gameId: Int? = gameService.findGameByName(nameInput)?.id
+                                if (gameId == null) {
+                                    statusMsg = "Game not found"
+                                    return@launch
+                                }
                                 val timeToParse =
                                     if (playtimeInput.length == 5) "$playtimeInput:00" else playtimeInput
                                 val playtime = try {

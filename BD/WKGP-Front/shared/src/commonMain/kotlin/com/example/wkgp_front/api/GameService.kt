@@ -206,7 +206,17 @@ class GameService {
 
     suspend fun getPlays(gameId: Int?, playerId: Int?): List<PlayResponse> {
         return try {
-            ApiClient.client.get("plays?gameId=$gameId&playerId=$playerId")
+            var query = "plays"
+            query += if(gameId != null && playerId != null) {
+                "?gameId=$gameId&playerId=$playerId"
+            }else if(playerId != null && gameId == null) {
+                "?playerId=$playerId"
+            }else if(playerId == null && gameId != null){
+                "?gameId=$gameId"
+            } else {
+                ""
+            }
+            ApiClient.client.get(query)
                 .body<List<PlayResponse>>()
         } catch (e: Exception) {
             e.printStackTrace()
@@ -253,7 +263,7 @@ class GameService {
 
     suspend fun findGameByName(Name: String): BoardGameResponse? {
         return try {
-            ApiClient.client.get("games?name=$Name").body()
+            ApiClient.client.get("games/$Name").body()
         } catch (e: Exception) {
             e.printStackTrace()
             null
