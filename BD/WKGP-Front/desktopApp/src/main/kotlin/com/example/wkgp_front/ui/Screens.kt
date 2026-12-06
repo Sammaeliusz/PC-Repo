@@ -43,6 +43,8 @@ import com.example.wkgp_front.dto.PlayerScoreRequest
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import java.lang.Math.abs
+
 
 @Composable
 fun CatalogScreen(gameService: GameService, onRefresh: () -> Unit) {
@@ -459,7 +461,7 @@ fun PlaysScreen(
             var nameInput by remember { mutableStateOf("") }
             var playtimeInput by remember { mutableStateOf("") }
             var dateOfPlayInput by remember { mutableStateOf("") }
-            val numPlayer = playerNumberInput.toIntOrNull() ?: 2
+            val numPlayer = abs(playerNumberInput.toIntOrNull() ?: 2)
 
             val playerStates = remember(numPlayer, currentPlayer) {
                 List(numPlayer) { index ->
@@ -480,7 +482,7 @@ fun PlaysScreen(
                         value = nameInput,
                         onValueChange = { nameInput = it },
                         label = { Text("Game Name") },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().height(8.dp)
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth()) {

@@ -10,11 +10,10 @@ dependencies {
     implementation(project(":shared"))
 
     implementation(compose.desktop.currentOs)
+    implementation(compose.material3)
     implementation(libs.kotlinx.coroutinesSwing)
     implementation(libs.kotlinx.datetime)
     implementation(libs.compose.uiToolingPreview)
-    implementation(libs.androidx.material3.desktop)
-    implementation(libs.androidx.runtime.desktop)
     testImplementation(kotlin("test"))
 }
 
