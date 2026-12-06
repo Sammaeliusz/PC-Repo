@@ -261,9 +261,9 @@ class GameService {
         }
     }
 
-    suspend fun findGameByName(Name: String): BoardGameResponse? {
+    suspend fun findGameByName(name: String): BoardGameResponse? {
         return try {
-            ApiClient.client.get("games/$Name").body()
+            ApiClient.client.get("games/$name").body()
         } catch (e: Exception) {
             e.printStackTrace()
             null
