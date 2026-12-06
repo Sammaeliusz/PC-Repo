@@ -237,30 +237,30 @@ fun App() {
                     }
 
                     Box(modifier = Modifier.weight(1f).fillMaxHeight().padding(20.dp)) {
-                        when (activeTab) {
-                            AppTab.CATALOG -> CatalogScreen(games) { refreshAllData() }
-                            AppTab.COLLECTION -> CollectionScreen(
-                                instances,
-                                gameService
-                            ) { refreshAllData() }
-
-                            AppTab.PLAYS -> PlaysScreen(
-                                plays,
-                                games,
-                                allPlayers,
-                                gameService
-                            ) { refreshAllData() }
-
-                            AppTab.BORROWINGS -> BorrowingsScreen(
-                                borrowings,
-                                instances,
-                                allPlayers,
-                                gameService
-                            ) { refreshAllData() }
-
-                            AppTab.PREFERENCES -> PreferencesScreen(currentPlayer, gameService){ refreshAllData() }
-                            AppTab.STATISTICS -> StatisticsScreen(currentPlayer, gameService){ refreshAllData() }
-                        }
+//                        when (activeTab) {
+//                            AppTab.CATALOG -> CatalogScreen(games) { refreshAllData() }
+//                            AppTab.COLLECTION -> CollectionScreen(
+//                                instances,
+//                                gameService
+//                            ) { refreshAllData() }
+//
+//                            AppTab.PLAYS -> PlaysScreen(
+//                                plays,
+//                                games,
+//                                allPlayers,
+//                                gameService
+//                            ) { refreshAllData() }
+//
+//                            AppTab.BORROWINGS -> BorrowingsScreen(
+//                                borrowings,
+//                                instances,
+//                                allPlayers,
+//                                gameService
+//                            ) { refreshAllData() }
+//
+//                            AppTab.PREFERENCES -> FriendsAndPreferencesScreen(currentPlayer, gameService){ refreshAllData() }
+//                            AppTab.STATISTICS -> StatisticsScreen(currentPlayer, gameService){ refreshAllData() }
+//                        }
                     }
                 }
             }
