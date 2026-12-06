@@ -6,7 +6,12 @@ import kotlin.test.assertEquals
 class SharedLogicDesktopTest {
 
     @Test
-    fun example() {
-        assertEquals(3, 1 + 2)
+    fun desktopPlatformHasJvmName() {
+        assertEquals(true, getPlatform().name.startsWith("Java "))
+    }
+
+    @Test
+    fun desktopGreetingMatchesPlatform() {
+        assertEquals("Hello, ${getPlatform().name}!", Greeting().greet())
     }
 }

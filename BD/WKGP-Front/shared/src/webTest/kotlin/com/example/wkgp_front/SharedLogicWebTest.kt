@@ -6,7 +6,12 @@ import kotlin.test.assertEquals
 class SharedLogicWebTest {
 
     @Test
-    fun example() {
-        assertEquals(3, 1 + 2)
+    fun webPlatformNameIsPresent() {
+        assertEquals(true, getPlatform().name.isNotBlank())
+    }
+
+    @Test
+    fun webGreetingMatchesPlatform() {
+        assertEquals("Hello, ${getPlatform().name}!", Greeting().greet())
     }
 }

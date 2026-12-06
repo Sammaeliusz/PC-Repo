@@ -17,6 +17,7 @@ import com.example.wkgp_front.dto.RegisterRequest
 import com.example.wkgp_front.dto.TagPreferenceDto
 import com.example.wkgp_front.dto.UpdateAccountPreferencesRequest
 import io.ktor.client.call.body
+import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
@@ -27,10 +28,10 @@ import io.ktor.http.isSuccess
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
-class GameService {
+class GameService(private val client: HttpClient = ApiClient.client) {
     suspend fun login(email: String, pin: Int): String? {
         return try {
-            val response = ApiClient.client.post("auth/login") {
+            val response = client.post("auth/login") {
                 contentType(ContentType.Application.Json)
                 setBody(LoginRequest(email, pin))
             }
@@ -61,7 +62,7 @@ class GameService {
         prefTime: LocalTime? = null
     ): Boolean {
         return try {
-            val response = ApiClient.client.post("auth/register") {
+            val response = client.post("auth/register") {
                 contentType(ContentType.Application.Json)
                 setBody(RegisterRequest(email, name, pin, maxWeight, prefTime))
             }
@@ -74,7 +75,7 @@ class GameService {
 
     suspend fun getPublicGames(): List<BoardGameResponse> {
         return try {
-            val response = ApiClient.client.get("games")
+            val response = client.get("games")
             if (!response.status.isSuccess()) return emptyList()
             response.body()
         } catch (e: Exception) {
@@ -85,7 +86,7 @@ class GameService {
 
     suspend fun getPlayers(): List<PlayerResponse> {
         return try {
-            val response = ApiClient.client.get("players")
+            val response = client.get("players")
             if (!response.status.isSuccess()) return emptyList()
             response.body()
         } catch (e: Exception) {
@@ -96,7 +97,7 @@ class GameService {
 
     suspend fun getMe(): PlayerResponse? {
         return try {
-            val response = ApiClient.client.get("players/me")
+            val response = client.get("players/me")
             if (!response.status.isSuccess()) return null
             response.body<PlayerResponse>()
         } catch (e: Exception) {
@@ -107,7 +108,7 @@ class GameService {
 
     suspend fun getMyFriends(): List<PlayerResponse> {
         return try {
-            ApiClient.client.get("players/me/friends").body<List<PlayerResponse>>()
+            client.get("players/me/friends").body<List<PlayerResponse>>()
         } catch (e: Exception) {
             e.printStackTrace()
             emptyList()
@@ -116,7 +117,7 @@ class GameService {
 
     suspend fun addFriend(playerId: Int): Boolean {
         return try {
-            ApiClient.client.post("friends/$playerId").status.isSuccess()
+            client.post("friends/$playerId").status.isSuccess()
         } catch (e: Exception) {
             e.printStackTrace()
             false
@@ -129,7 +130,7 @@ class GameService {
         tagPreferences: List<TagPreferenceDto>
     ): Boolean {
         return try {
-            ApiClient.client.patch("players/me/preferences") {
+            client.patch("players/me/preferences") {
                 contentType(ContentType.Application.Json)
                 setBody(UpdateAccountPreferencesRequest(maxWeight, prefTime, tagPreferences))
             }.status.isSuccess()
@@ -141,7 +142,7 @@ class GameService {
 
     suspend fun getCollection(available: Boolean): List<InstanceResponse> {
         return try {
-            ApiClient.client.get("collection").body<List<InstanceResponse>>()
+            client.get("collection").body<List<InstanceResponse>>()
         } catch (e: Exception) {
             e.printStackTrace()
             emptyList()
@@ -160,7 +161,7 @@ class GameService {
         tags: List<String> = emptyList()
     ): Boolean {
         return try {
-            val response = ApiClient.client.post("collection") {
+            val response = client.post("collection") {
                 contentType(ContentType.Application.Json)
                 setBody(
                     AddGameToCollectionRequest(
@@ -185,7 +186,7 @@ class GameService {
 
     suspend fun rateInstance(instanceId: Int, rating: Int): InstanceResponse? {
         return try {
-            ApiClient.client.patch("collection/$instanceId/rating") {
+            client.patch("collection/$instanceId/rating") {
                 contentType(ContentType.Application.Json)
                 setBody(rating)
             }.body()
@@ -197,7 +198,7 @@ class GameService {
 
     suspend fun getInstance(playerId: Int, instanceId: Int): InstanceResponse? {
         return try {
-            ApiClient.client.get("collection/$playerId/$instanceId").body()
+            client.get("collection/$playerId/$instanceId").body()
         } catch (e: Exception) {
             e.printStackTrace()
             null
@@ -206,7 +207,7 @@ class GameService {
 
     suspend fun getPlays(gameId: Int?, playerId: Int?): List<PlayResponse> {
         return try {
-            ApiClient.client.get("plays?gameId=$gameId&playerId=$playerId")
+            client.get("plays?gameId=$gameId&playerId=$playerId")
                 .body<List<PlayResponse>>()
         } catch (e: Exception) {
             e.printStackTrace()
@@ -221,7 +222,7 @@ class GameService {
         scores: List<PlayerScoreRequest>
     ): PlayResponse? {
         return try {
-            val response = ApiClient.client.post("plays") {
+            val response = client.post("plays") {
                 contentType(ContentType.Application.Json)
                 setBody(CreatePlayRequest(gameId!!, playtime, dateOfPlay, scores))
             }
@@ -243,7 +244,7 @@ class GameService {
         maxTime: LocalTime?
     ): List<BoardGameResponse> {
         return try {
-            ApiClient.client.get("games?ownerIds=$ownerIds&playerId=$playerId&coop=$coop&genre=$genre&minPlayers=$minPlayers&maxPlayers=$maxPlayers&maxWeight=$maxWeight&maxTime=$maxTime")
+            client.get("games?ownerIds=$ownerIds&playerId=$playerId&coop=$coop&genre=$genre&minPlayers=$minPlayers&maxPlayers=$maxPlayers&maxWeight=$maxWeight&maxTime=$maxTime")
                 .body()
         } catch (e: Exception) {
             e.printStackTrace()
@@ -253,7 +254,7 @@ class GameService {
 
     suspend fun findGameByName(Name: String): BoardGameResponse? {
         return try {
-            ApiClient.client.get("games?name=$Name").body()
+            client.get("games?name=$Name").body()
         } catch (e: Exception) {
             e.printStackTrace()
             null
@@ -267,7 +268,7 @@ class GameService {
         returnDate: LocalDate?
     ): BoardGameResponse? {
         return try {
-            val result = ApiClient.client.post("borrowings") {
+            val result = client.post("borrowings") {
                 contentType(ContentType.Application.Json)
                 setBody(CreateBorrowingRequest(instanceId, borrowerId, borrowDate, returnDate))
             }
@@ -280,7 +281,7 @@ class GameService {
 
     suspend fun getActiveBorrowing(playerId: Int, date: LocalDate): List<BorrowingResponse> {
         return try {
-            ApiClient.client.get("borrowings/active?playerId=$playerId&date=$date")
+            client.get("borrowings/active?playerId=$playerId&date=$date")
                 .body<List<BorrowingResponse>>()
         } catch (e: Exception) {
             e.printStackTrace()
@@ -290,7 +291,7 @@ class GameService {
 
     suspend fun getBorrowingsFrom(ownerId: Int): List<BorrowingResponse> {
         return try {
-            ApiClient.client.get("borrowings/from?ownerId=$ownerId").body<List<BorrowingResponse>>()
+            client.get("borrowings/from?ownerId=$ownerId").body<List<BorrowingResponse>>()
         } catch (e: Exception) {
             e.printStackTrace()
             emptyList()
@@ -299,7 +300,7 @@ class GameService {
 
     suspend fun getBorrowingsTo(borrowerId: Int): List<BorrowingResponse> {
         return try {
-            ApiClient.client.get("borrowings/to?borrowerId=$borrowerId")
+            client.get("borrowings/to?borrowerId=$borrowerId")
                 .body<List<BorrowingResponse>>()
         } catch (e: Exception) {
             e.printStackTrace()
@@ -309,7 +310,7 @@ class GameService {
 
     suspend fun returnBorrowing(borrowingId: Int, date: LocalDate?): BoardGameResponse? {
         return try {
-            ApiClient.client.patch("borrowings/$borrowingId/return") {
+            client.patch("borrowings/$borrowingId/return") {
                 contentType(ContentType.Application.Json)
                 setBody(date)
             }.body<BoardGameResponse>()
@@ -326,7 +327,7 @@ class GameService {
         to: LocalDate?
     ): GameStatisticsReport? {
         return try {
-            ApiClient.client.get("statistics/games?playerId=$playerId&gameId=$gameId&from=$from&to=$to")
+            client.get("statistics/games?playerId=$playerId&gameId=$gameId&from=$from&to=$to")
                 .body<GameStatisticsReport>()
         } catch (e: Exception) {
             e.printStackTrace()
@@ -340,7 +341,7 @@ class GameService {
         to: LocalDate
     ): PlayStatisticsReport? {
         return try {
-            ApiClient.client.get("statistics/plays?gameId=$gameId&from=$from&to=$to")
+            client.get("statistics/plays?gameId=$gameId&from=$from&to=$to")
                 .body<PlayStatisticsReport>()
         } catch (e: Exception) {
             e.printStackTrace()

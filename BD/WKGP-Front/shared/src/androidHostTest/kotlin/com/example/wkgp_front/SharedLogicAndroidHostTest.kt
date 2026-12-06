@@ -6,7 +6,12 @@ import kotlin.test.assertEquals
 class SharedLogicAndroidHostTest {
 
     @Test
-    fun example() {
-        assertEquals(3, 1 + 2)
+    fun androidPlatformNameIsPresent() {
+        assertEquals(true, getPlatform().name.startsWith("Android "))
+    }
+
+    @Test
+    fun androidGreetingMatchesPlatform() {
+        assertEquals("Hello, ${getPlatform().name}!", Greeting().greet())
     }
 }

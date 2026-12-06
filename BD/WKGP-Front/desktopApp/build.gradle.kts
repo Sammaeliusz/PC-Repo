@@ -14,6 +14,13 @@ dependencies {
     implementation(libs.kotlinx.datetime)
     implementation(libs.compose.uiToolingPreview)
     implementation(libs.androidx.material3.desktop)
+
+    testImplementation(libs.kotlin.testJunit)
+    testImplementation(compose.desktop.uiTestJUnit4)
+    testImplementation(libs.ktor.client.mock)
+    testImplementation(libs.ktor.client.content.negotiation)
+    testImplementation(libs.ktor.serialization.kotlinx.json)
+    testImplementation(libs.kotlinx.serialization.json)
 }
 
 compose.desktop {

@@ -1,5 +1,7 @@
 package com.example.wkgp_front.ui
 
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.scrollable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Arrangement
@@ -13,8 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.Button
 import androidx.compose.material.Card
 import androidx.compose.material.Checkbox
@@ -47,6 +51,7 @@ import com.example.wkgp_front.dto.UpdateAccountPreferencesRequest
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import java.awt.Scrollbar
 import java.time.temporal.TemporalQueries.localDate
 import java.util.Calendar
 import kotlin.math.abs
@@ -181,34 +186,34 @@ fun CollectionScreen(
                     statusMsg?.let { Text(it, color = MaterialTheme.colors.primary) }
 
                     Button(onClick = {
-                        val weight = weightState.text.toString().toDoubleOrNull()
-                        val minP = minPState.text.toString().toIntOrNull()
-                        val maxP = maxPState.text.toString().toIntOrNull()
-                        val time = try {
-                            LocalTime.parse(timeState.text.toString().trim())
-                        } catch (e: Exception) {
-                            null
-                        }
+                        val form = parseCollectionForm(
+                            name = nameState.text.toString(),
+                            weight = weightState.text.toString(),
+                            minPlayers = minPState.text.toString(),
+                            maxPlayers = maxPState.text.toString(),
+                            time = timeState.text.toString(),
+                            genre = genreState.text.toString(),
+                            coop = isCoop,
+                            rating = ratingState.text.toString(),
+                            tags = tagsState.text.toString()
+                        )
 
-                        if (nameState.text.isBlank() || weight == null || minP == null || maxP == null || time == null) {
+                        if (form == null) {
                             statusMsg = "Fill Name, Weight, Players, and Time (HH:mm) properly."
                             return@Button
                         }
 
-                        val tags = tagsState.text.toString().split(",").map { it.trim() }
-                            .filter { it.isNotEmpty() }
-
                         scope.launch {
                             if (gameService.addToCollection(
-                                    name = nameState.text.toString().trim(),
-                                    weight = weight,
-                                    minPlayers = minP,
-                                    maxPlayers = maxP,
-                                    time = time,
-                                    genre = genreState.text.toString().trim().ifEmpty { "General" },
-                                    coop = isCoop,
-                                    rating = ratingState.text.toString().toIntOrNull(),
-                                    tags = tags
+                                    name = form.name,
+                                    weight = form.weight,
+                                    minPlayers = form.minPlayers,
+                                    maxPlayers = form.maxPlayers,
+                                    time = form.time,
+                                    genre = form.genre,
+                                    coop = form.coop,
+                                    rating = form.rating,
+                                    tags = form.tags
                                 )
                             ) {
                                 statusMsg = "Added!"
@@ -264,26 +269,27 @@ fun PlaysScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         var showFormP by remember { mutableStateOf(false) }
         var playerNumberInput by remember { mutableStateOf("") }
-
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Plays list (${plays.size})", style = MaterialTheme.typography.h5)
-            Row {
-                OutlinedTextField(
-                    value = playerNumberInput,
-                    onValueChange = { playerNumberInput = it },
-                    label = { Text("Players") },
-                    modifier = Modifier.width(100.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Button(onClick = {
-                    if (playerNumberInput.toIntOrNull() != null) {
-                        showFormP = !showFormP
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Plays list (${plays.size})", style = MaterialTheme.typography.h5)
+                Card(elevation = 3.dp, modifier = Modifier.padding(4.dp)) {
+                Row(horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedTextField(
+                        value = playerNumberInput,
+                        onValueChange = { playerNumberInput = it },
+                        label = { Text("Players") },
+                        modifier = Modifier.width(100.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Button(onClick = {
+                        if (playerNumberInput.toIntOrNull() != null) {
+                            showFormP = !showFormP
+                        }
+                    }) {
+                        Text(if (showFormP) "Close Form" else "+ Add Play")
                     }
-                }) {
-                    Text(if (showFormP) "Close Form" else "+ Add Play")
+                    Spacer(Modifier.width(8.dp))
+                    OutlinedButton(onClick = onRefresh) { Text("Refresh") }
                 }
-                Spacer(Modifier.width(8.dp))
-                OutlinedButton(onClick = onRefresh) { Text("Refresh") }
             }
         }
         print(showFormP)
@@ -300,7 +306,7 @@ fun PlaysScreen(
             val scope = rememberCoroutineScope()
 
             Card(Modifier.fillMaxWidth().padding(bottom = 12.dp), elevation = 4.dp) {
-                Column(Modifier.padding(16.dp)) {
+                Column(Modifier.padding(16.dp).verticalScroll(rememberScrollState())) {
                     Text("Add Play", style = MaterialTheme.typography.h6)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(
@@ -326,25 +332,6 @@ fun PlaysScreen(
                         )
                     }
                     Spacer(Modifier.height(8.dp))
-                    for (i in 1..numPlayer) {
-                        Text("Player $i ")
-                        Row(Modifier.fillMaxWidth()) {
-                            OutlinedTextField(
-                                value = playerStates[i - 1],
-                                onValueChange = { playerStates[i - 1] = it },
-                                label = { Text("name") },
-                                modifier = Modifier.weight(3f)
-                            )
-                            Spacer(Modifier.width(8.dp))
-                            OutlinedTextField(state = scoreStates[i-1], label = { Text("score") }, modifier = Modifier.weight(2f))
-                            Spacer(Modifier.width(8.dp))
-                            OutlinedTextField(
-                                state = placeStates[i - 1],
-                                label = { Text("place") },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
 
                     if (numPlayer <= 0) {
                         Text(
@@ -617,10 +604,6 @@ fun FriendsAndPreferencesScreen(
     }
 }
 
-@Composable
-fun PreferencesScreen(currentPlayer: PlayerResponse?, gameService: GameService,onRefresh: () -> Unit) {
-
-}
 
 // Statistics screen
 @Composable
@@ -639,40 +622,42 @@ fun StatisticsScreen(currentPlayer: PlayerResponse?, gameService: GameService,on
 
         }
         Spacer(Modifier.height(12.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Button(onClick = { statType = !statType }) {
-                Text("Change statistics type")
-            }
-            Spacer(Modifier.width(8.dp))
-            OutlinedTextField(gameName, label = { Text("Game name") }, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            OutlinedTextField(fromDate, label = { Text("From:") }, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            OutlinedTextField(toDate, label = { Text("To:") }, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(onClick = {
-                scope.launch {
-                    val gameId = if (gameName.text.isNotBlank()) {
-                        gameService.findGameByName(gameName.text.toString())?.id ?: return@launch
-                    } else {
-                        null
-                    }
-                    if(toDate.text.isBlank()||fromDate.text.isBlank()) {
-                        return@launch
-                    }
-                    playStatistics = gameService.getPlayStatistics(
-                        gameId,
-                        LocalDate.parse(fromDate.text.toString().trim()),
-                        LocalDate.parse(toDate.text.toString().trim())
-                    )
-                    gameStatistics = gameService.getGameStatistics(
-                        currentPlayer!!.id,
-                        gameId,
-                        LocalDate.parse(fromDate.text.toString().trim()),
-                        LocalDate.parse(toDate.text.toString().trim())
-                    )
+        Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 3.dp) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                Button(onClick = { statType = !statType }) {
+                    Text("Change type")
                 }
-            }) { Text("Refresh") }
+                Spacer(Modifier.width(8.dp))
+                OutlinedTextField(gameName, label = { Text("Game name") }, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                OutlinedTextField(fromDate, label = { Text("From:") }, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                OutlinedTextField(toDate, label = { Text("To:") }, modifier = Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = {
+                    scope.launch {
+                        val gameId = if (gameName.text.isNotBlank()) {
+                            gameService.findGameByName(gameName.text.toString())?.id ?: return@launch
+                        } else {
+                            null
+                        }
+                        if (toDate.text.isBlank() || fromDate.text.isBlank()) {
+                            return@launch
+                        }
+                        playStatistics = gameService.getPlayStatistics(
+                            gameId,
+                            LocalDate.parse(fromDate.text.toString().trim()),
+                            LocalDate.parse(toDate.text.toString().trim())
+                        )
+                        gameStatistics = gameService.getGameStatistics(
+                            currentPlayer!!.id,
+                            gameId,
+                            LocalDate.parse(fromDate.text.toString().trim()),
+                            LocalDate.parse(toDate.text.toString().trim())
+                        )
+                    }
+                }) { Text("Refresh") }
+            }
         }
         if (statType && gameStatistics != null) {
             Spacer(Modifier.height(12.dp))
