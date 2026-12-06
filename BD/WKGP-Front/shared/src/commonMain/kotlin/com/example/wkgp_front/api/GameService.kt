@@ -72,9 +72,19 @@ class GameService {
         }
     }
 
-    suspend fun getPublicGames(): List<BoardGameResponse> {
+    suspend fun getFillteredPublicGames() : List<BoardGameResponse>{
         return try {
             val response = ApiClient.client.get("games")
+            if (!response.status.isSuccess()) return emptyList()
+            response.body()
+        } catch (e: Exception) {
+            e.printStackTrace()
+            emptyList()
+        }
+    }
+    suspend fun getPublicGames(): List<BoardGameResponse> {
+        return try {
+            val response = ApiClient.client.get("games/all")
             if (!response.status.isSuccess()) return emptyList()
             response.body()
         } catch (e: Exception) {

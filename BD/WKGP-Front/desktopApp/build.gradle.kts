@@ -14,6 +14,8 @@ dependencies {
     implementation(libs.kotlinx.datetime)
     implementation(libs.compose.uiToolingPreview)
     implementation(libs.androidx.material3.desktop)
+    implementation(libs.androidx.runtime.desktop)
+    testImplementation(kotlin("test"))
 }
 
 compose.desktop {
@@ -26,4 +28,11 @@ compose.desktop {
             packageVersion = "1.0.0"
         }
     }
+}
+repositories {
+    mavenCentral()
+    google()
+}
+kotlin {
+    jvmToolchain(21)
 }
