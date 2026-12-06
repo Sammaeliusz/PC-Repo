@@ -40,7 +40,6 @@ fun App() {
     var instances by remember { mutableStateOf<List<InstanceResponse>>(emptyList()) }
     var plays by remember { mutableStateOf<List<PlayResponse>>(emptyList()) }
     var borrowings by remember { mutableStateOf<List<BorrowingResponse>>(emptyList()) }
-
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var isLoading by remember { mutableStateOf(false) }
 
@@ -259,8 +258,8 @@ fun App() {
                                 gameService
                             ) { refreshAllData() }
 
-                            AppTab.PREFERENCES -> PreferencesScreen(currentPlayer, gameService)
-                            AppTab.STATISTICS -> StatisticsScreen(currentPlayer, gameService)
+                            AppTab.PREFERENCES -> PreferencesScreen(currentPlayer, gameService){ refreshAllData() }
+                            AppTab.STATISTICS -> StatisticsScreen(currentPlayer, gameService){ refreshAllData() }
                         }
                     }
                 }
