@@ -276,7 +276,7 @@ fun PlaysScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 Button(onClick = {
-                    if (playerNumber.text.toString().toIntOrNull() != null) {
+                    if (playerNumberInput.toIntOrNull() != null) {
                         showFormP = !showFormP
                     }
                 }) {
@@ -330,7 +330,8 @@ fun PlaysScreen(
                         Text("Player $i ")
                         Row(Modifier.fillMaxWidth()) {
                             OutlinedTextField(
-                                state = playerStates[i - 1],
+                                value = playerStates[i - 1],
+                                onValueChange = { playerStates[i - 1] = it },
                                 label = { Text("name") },
                                 modifier = Modifier.weight(3f)
                             )
@@ -616,7 +617,6 @@ fun FriendsAndPreferencesScreen(
     }
 }
 
-// 6. STATISTICS REPORTS
 @Composable
 fun PreferencesScreen(currentPlayer: PlayerResponse?, gameService: GameService,onRefresh: () -> Unit) {
 
