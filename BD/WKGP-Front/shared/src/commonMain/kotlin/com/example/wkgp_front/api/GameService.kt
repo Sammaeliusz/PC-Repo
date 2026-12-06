@@ -116,7 +116,7 @@ class GameService {
 
     suspend fun addFriend(playerId: Int): Boolean {
         return try {
-            ApiClient.client.post("friends/$playerId").status.isSuccess()
+            ApiClient.client.post("players/me/friends/$playerId").status.isSuccess()
         } catch (e: Exception) {
             e.printStackTrace()
             false
