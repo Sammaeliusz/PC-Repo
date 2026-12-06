@@ -21,6 +21,7 @@ import androidx.compose.material.OutlinedButton
 import androidx.compose.material.OutlinedTextField
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -32,10 +33,14 @@ import androidx.compose.ui.unit.dp
 import com.example.wkgp_front.api.GameService
 import com.example.wkgp_front.dto.BoardGameResponse
 import com.example.wkgp_front.dto.BorrowingResponse
+import com.example.wkgp_front.dto.GameStatisticsReport
 import com.example.wkgp_front.dto.InstanceResponse
 import com.example.wkgp_front.dto.PlayResponse
+import com.example.wkgp_front.dto.PlayStatisticsReport
 import com.example.wkgp_front.dto.PlayerResponse
 import com.example.wkgp_front.dto.PlayerScoreRequest
+import com.example.wkgp_front.dto.TagPreferenceDto
+import com.example.wkgp_front.dto.UpdateAccountPreferencesRequest
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -421,20 +426,214 @@ fun PlaysScreen(
 // Screen for handling borrowings
 @Composable
 fun BorrowingsScreen(
-    borrowings: List<BorrowingResponse>,
-    instances: List<InstanceResponse>,
-    players: List<PlayerResponse>,
+    gameService: GameService,
+    currentUserId: Int
+) {
+    var borrowings by remember { mutableStateOf<List<BorrowingResponse>>(emptyList()) }
+    var instanceIdInput by remember { mutableStateOf("") }
+    var borrowerIdInput by remember { mutableStateOf("") }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        borrowings = gameService.getBorrowingsFrom(currentUserId)
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Text("Borrowings Management", style = MaterialTheme.typography.h5)
+        Spacer(Modifier.height(12.dp))
+
+        Card(Modifier.fillMaxWidth(), elevation = 2.dp) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Lend a Game Instance", style = MaterialTheme.typography.h6)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = instanceIdInput,
+                        onValueChange = { instanceIdInput = it },
+                        label = { Text("Instance ID") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = borrowerIdInput,
+                        onValueChange = { borrowerIdInput = it },
+                        label = { Text("Borrower ID") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Button(onClick = {
+                    val instanceId = instanceIdInput.toIntOrNull()
+                    val borrowerId = borrowerIdInput.toIntOrNull()
+                    if (instanceId != null && borrowerId != null) {
+                        scope.launch {
+                            val today = LocalDate(2026, 12, 6) // Or use kotlinx-datetime clock
+                            val res = gameService.createBorrowing(instanceId, borrowerId, today, null)
+                            statusMsg = if (res != null) "Borrowing recorded!" else "Failed to record borrowing."
+                            if (res != null) borrowings = gameService.getBorrowingsFrom(currentUserId)
+                        }
+                    } else {
+                        statusMsg = "Invalid IDs provided."
+                    }
+                }) {
+                    Text("Lend Game")
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+        Text("Active Lendings", style = MaterialTheme.typography.subtitle1)
+
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(borrowings) { borrowing ->
+                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 1.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text("Instance ID: ${borrowing.instanceId}", style = MaterialTheme.typography.subtitle2)
+                            Text("Borrowed on: ${borrowing.borrowDate}")
+                        }
+                        Button(onClick = {
+                            scope.launch {
+                                val today = LocalDate(2026, 12, 6)
+                                val updated = gameService.returnBorrowing(borrowing.id, today)
+                                if (updated != null) {
+                                    borrowings = gameService.getBorrowingsFrom(currentUserId)
+                                }
+                            }
+                        }) {
+                            Text("Return")
+                        }
+                    }
+                }
+            }
+        }
+
+        statusMsg?.let { Text(it, color = MaterialTheme.colors.primary) }
+    }
+}
+
+// Preferences and friends
+@Composable
+fun FriendsAndPreferencesScreen(
     gameService: GameService,
     onRefresh: () -> Unit
 ) {
+    var friends by remember { mutableStateOf<List<PlayerResponse>>(emptyList()) }
+    var friendIdInput by remember { mutableStateOf("") }
+    var maxWeightInput by remember { mutableStateOf("") }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        friends = gameService.getMyFriends()
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Text("Friends & Preferences", style = MaterialTheme.typography.h5)
+        Spacer(Modifier.height(12.dp))
+
+        // Add Friend Section
+        Card(Modifier.fillMaxWidth(), elevation = 2.dp) {
+            Column(Modifier.padding(12.dp)) {
+                Text("Add Friend", style = MaterialTheme.typography.h6)
+                Spacer(Modifier.height(8.dp))
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = friendIdInput,
+                        onValueChange = { friendIdInput = it },
+                        label = { Text("Friend Player ID") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    Button(onClick = {
+                        val id = friendIdInput.toIntOrNull()
+                        if (id != null) {
+                            scope.launch {
+                                val success = gameService.addFriend(id)
+                                statusMsg = if (success) "Friend added successfully!" else "Failed to add friend."
+                                if (success) friends = gameService.getMyFriends()
+                            }
+                        } else {
+                            statusMsg = "Enter a valid ID."
+                        }
+                    }) {
+                        Text("Add")
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Text("My Friends (${friends.size})", style = MaterialTheme.typography.subtitle1)
+        LazyColumn(modifier = Modifier.weight(1f)) {
+            items(friends) { friend ->
+                Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 1.dp) {
+                    Column(Modifier.padding(8.dp)) {
+                        Text(friend.name, style = MaterialTheme.typography.subtitle2)
+                        Text("Email: ${friend.email}", style = MaterialTheme.typography.caption)
+                    }
+                }
+            }
+        }
+
+        statusMsg?.let {
+            Spacer(Modifier.height(8.dp))
+            Text(it, color = MaterialTheme.colors.primary)
+        }
+    }
 }
 
-// Preferences of player screen
+// 6. STATISTICS REPORTS
 @Composable
-fun PreferencesScreen(currentPlayer: PlayerResponse?, gameService: GameService) {
-}
+fun StatisticsScreen(
+    gameService: GameService,
+    currentUserId: Int
+) {
+    var gameStats by remember { mutableStateOf<GameStatisticsReport?>(null) }
+    var playStats by remember { mutableStateOf<PlayStatisticsReport?>(null) }
+    val scope = rememberCoroutineScope()
 
-// Statistics screen
-@Composable
-fun StatisticsScreen(currentPlayer: PlayerResponse?, gameService: GameService) {
+    LaunchedEffect(Unit) {
+        scope.launch {
+            val start = LocalDate(2026, 1, 1)
+            val end = LocalDate(2026, 12, 31)
+            gameStats = gameService.getGameStatistics(currentUserId, null, start, end)
+            playStats = gameService.getPlayStatistics(null, start, end)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+        Text("Statistics Dashboard", style = MaterialTheme.typography.h5)
+        Spacer(Modifier.height(12.dp))
+
+//        Card(Modifier.fillMaxWidth().padding(bottom = 8.dp), elevation = 2.dp) {
+//            Column(Modifier.padding(16.dp)) {
+//                Text("Game Statistics", style = MaterialTheme.typography.h6)
+//                Spacer(Modifier.height(4.dp))
+//                if (gameStats != null) {
+//                    Text("Total Games Owned: ${gameStats!!.totalGames}")
+//                    Text("Average Rating: ${gameStats!!.averageRating}")
+//                } else {
+//                    Text("Loading game stats...")
+//                }
+//            }
+//        }
+
+//        Card(Modifier.fillMaxWidth(), elevation = 2.dp) {
+//            Column(Modifier.padding(16.dp)) {
+//                Text("Play Statistics", style = MaterialTheme.typography.h6)
+//                Spacer(Modifier.height(4.dp))
+//                if (playStats != null) {
+//                    Text("Total Play Sessions: ${playStats!!.totalPlays}")
+//                    Text("Total Play Time: ${playStats!!.totalPlayTime}")
+//                } else {
+//                    Text("Loading play stats...")
+//                }
+//            }
+//        }
+    }
 }
