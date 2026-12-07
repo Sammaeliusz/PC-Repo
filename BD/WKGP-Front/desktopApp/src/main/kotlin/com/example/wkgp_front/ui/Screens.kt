@@ -489,16 +489,27 @@ fun CollectionScreen(
                             statusMsg = "Fill Name, Weight, Players, and Time (HH:mm) properly."
                             return@Button
                         }
-
+                        if(kotlin.math.abs(minP) > kotlin.math.abs(maxP)){
+                            statusMsg = "Min player must be lower or equal max player number"
+                            return@Button
+                        }
+                        if(ratingState.text.toString().toIntOrNull() != null){
+                            if(ratingState.text.toString().toInt()>10){
+                                statusMsg = "Rating can't be greater than 10"
+                            }
+                            if(ratingState.text.toString().toInt()<1){
+                                statusMsg = "Rating can't be lower than 1"
+                            }
+                        }
                         val tags = tagsState.text.toString().split(",").map { it.trim() }
                             .filter { it.isNotEmpty() }
 
                         scope.launch {
                             if (gameService.addToCollection(
                                     name = nameState.text.toString().trim(),
-                                    weight = weight,
-                                    minPlayers = minP,
-                                    maxPlayers = maxP,
+                                    weight = kotlin.math.abs(weight),
+                                    minPlayers = kotlin.math.abs(minP),
+                                    maxPlayers = kotlin.math.abs(maxP),
                                     time = time,
                                     genre = genreState.text.toString().trim().ifEmpty { "General" },
                                     coop = isCoopState.value,
@@ -746,7 +757,12 @@ fun PlaysScreen(
                                             "Fill all player IDs, scores, and places correctly."
                                         return@launch
                                     }
-                                    scores.add(PlayerScoreRequest(pId, pl, sc))
+                                    if(kotlin.math.abs(pl) >numPlayer){
+                                        statusMsg =
+                                            "Place number is greater than number of players"
+                                        return@launch
+                                    }
+                                    scores.add(PlayerScoreRequest(pId, pl, kotlin.math.abs(sc)))
                                 }
 
                                 if (gameService.addPlay(

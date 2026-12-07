@@ -31,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.max
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import com.example.wkgp_front.api.ApiClient
@@ -46,8 +47,10 @@ import com.example.wkgp_front.ui.CollectionScreen
 import com.example.wkgp_front.ui.FriendsAndPreferencesScreen
 import com.example.wkgp_front.ui.PlaysScreen
 import com.example.wkgp_front.ui.StatisticsScreen
+import jdk.internal.joptsimple.internal.Messages.message
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalTime
+import kotlin.compareTo
 
 enum class AppTab(val title: String) {
     CATALOG("Games Catalog"),
@@ -174,6 +177,17 @@ fun App() {
                                         }
                                         val maxW = maxWeightState.text.toString().trim()
                                             .let { if (it.isEmpty()) null else it.toDoubleOrNull() }
+                                        if(maxW != null){
+                                            if(maxW > 5.0) {
+                                                errorMessage = "Maximum weight is 5"
+                                                return@Button
+                                            }
+                                            if(maxW<0.0){
+                                                errorMessage = "Minimum weight is 0"
+                                                return@Button
+                                            }
+                                        }
+
                                         val pTime = prefTimeState.text.toString().trim().let {
                                             if (it.isEmpty()) null else try {
                                                 LocalTime.parse(it)
