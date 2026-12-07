@@ -10,9 +10,11 @@ dependencies {
     implementation(project(":shared"))
 
     implementation(compose.desktop.currentOs)
+    implementation(compose.material3)
     implementation(libs.kotlinx.coroutinesSwing)
-
+    implementation(libs.kotlinx.datetime)
     implementation(libs.compose.uiToolingPreview)
+    testImplementation(kotlin("test"))
 }
 
 compose.desktop {
@@ -25,4 +27,11 @@ compose.desktop {
             packageVersion = "1.0.0"
         }
     }
+}
+repositories {
+    mavenCentral()
+    google()
+}
+kotlin {
+    jvmToolchain(21)
 }

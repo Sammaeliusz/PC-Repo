@@ -4,7 +4,7 @@ extends Node3D
 # Called when the node enters the scene tree for the first time.
 const  G = 132712440211
 const c = 300000
-const SCALE_FACTOR = 0.5
+const SCALE_FACTOR = 0.75
 @export var Mass = 1.0:
 	set(value):
 		Mass = value
