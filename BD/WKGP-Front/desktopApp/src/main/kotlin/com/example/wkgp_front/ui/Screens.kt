@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.Button
@@ -347,6 +348,7 @@ fun CollectionScreen(
     val genreState = rememberTextFieldState()
     val ratingState = rememberTextFieldState()
     val tagsState = rememberTextFieldState()
+    var ratingUpdateState = rememberTextFieldState()
     val isCoopState = remember { mutableStateOf(false) }
 
     val playerMap = remember(players) { players.associateBy({ it.id }, { it.name }) }
@@ -520,8 +522,11 @@ fun CollectionScreen(
         }
 
         LazyColumn(modifier = Modifier.weight(1f)) {
+
+
             items(filteredInstances) { [item, instanceNum] ->
                 val ownerName = playerMap[item.ownerId] ?: "Unknown Owner"
+                var rating = item.rating.toString()
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 3.dp) {
                     Row(
                         Modifier.padding(12.dp).fillMaxWidth(),
@@ -532,7 +537,25 @@ fun CollectionScreen(
                                 "${item.gameName} — $instanceNum. instance",
                                 style = MaterialTheme.typography.h6
                             )
-                            Text("Game ID: ${item.gameId} | Owner: $ownerName | Rating: ${item.rating ?: "N/A"}")
+                            Text("Game ID: ${item.gameId} | Owner: $ownerName ")
+
+                            Row {
+                                OutlinedTextField(
+                                    value = rating,
+                                    onValueChange = { rating = it },
+                                    label = { Text("Rating 1-10 (opt)") },
+                                    modifier = Modifier.width(100.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Button(onClick = {
+                                    val intRating = rating.toIntOrNull()
+                                    if(intRating != null) {
+                                        scope.launch {
+                                            gameService.rateInstance(item.gameId,intRating)
+                                        }
+                                    }
+                                }) { Text("Update") }
+                            }
                             if (item.tags.isNotEmpty()) Text("Tags: ${item.tags.joinToString(", ")}")
                         }
                         Text(

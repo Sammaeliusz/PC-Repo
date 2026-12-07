@@ -198,8 +198,7 @@ class GameService {
     suspend fun rateInstance(instanceId: Int, rating: Int): InstanceResponse? {
         return try {
             ApiClient.client.patch("collection/$instanceId/rating") {
-                contentType(ContentType.Application.Json)
-                setBody(rating)
+                parameter("rating", rating)
             }.body()
         } catch (e: Exception) {
             e.printStackTrace()
