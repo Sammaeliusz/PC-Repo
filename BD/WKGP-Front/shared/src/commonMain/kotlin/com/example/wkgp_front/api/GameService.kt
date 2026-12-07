@@ -18,6 +18,7 @@ import com.example.wkgp_front.dto.TagPreferenceDto
 import com.example.wkgp_front.dto.UpdateAccountPreferencesRequest
 import io.ktor.client.call.body
 import io.ktor.client.request.get
+import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
@@ -72,7 +73,7 @@ class GameService {
         }
     }
 
-    suspend fun getFillteredPublicGames() : List<BoardGameResponse>{
+    suspend fun getFilteredPublicGames() : List<BoardGameResponse>{
         return try {
             val response = ApiClient.client.get("games")
             if (!response.status.isSuccess()) return emptyList()
@@ -263,8 +264,25 @@ class GameService {
         maxTime: LocalTime?
     ): List<BoardGameResponse> {
         return try {
-            ApiClient.client.get("games?ownerIds=$ownerIds&playerId=$playerId&coop=$coop&genre=$genre&minPlayers=$minPlayers&maxPlayers=$maxPlayers&maxWeight=$maxWeight&maxTime=$maxTime")
-                .body()
+            val response = ApiClient.client.get("games") {
+                if (!ownerIds.isNullOrEmpty()) {
+                    parameter("ownerIds", ownerIds.joinToString(","))
+                }
+
+                playerId?.let { parameter("playerId", it) }
+                coop?.let { parameter("coop", it) }
+                genre?.let { parameter("genre", it) }
+                minPlayers?.let { parameter("minPlayers", it) }
+                maxPlayers?.let { parameter("maxPlayers", it) }
+                maxWeight?.let { parameter("maxWeight", it) }
+                maxTime?.let { parameter("maxTime", it.toString()) } // Convert LocalTime to ISO string (HH:mm:ss / HH:mm)
+            }
+
+            if (!response.status.isSuccess()) {
+                emptyList()
+            } else {
+                response.body()
+            }
         } catch (e: Exception) {
             e.printStackTrace()
             emptyList()
