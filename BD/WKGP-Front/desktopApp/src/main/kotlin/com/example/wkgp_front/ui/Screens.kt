@@ -348,7 +348,6 @@ fun CollectionScreen(
     val genreState = rememberTextFieldState()
     val ratingState = rememberTextFieldState()
     val tagsState = rememberTextFieldState()
-    var ratingUpdateState = rememberTextFieldState()
     val isCoopState = remember { mutableStateOf(false) }
 
     val playerMap = remember(players) { players.associateBy({ it.id }, { it.name }) }
@@ -522,11 +521,9 @@ fun CollectionScreen(
         }
 
         LazyColumn(modifier = Modifier.weight(1f)) {
-
-
             items(filteredInstances) { [item, instanceNum] ->
                 val ownerName = playerMap[item.ownerId] ?: "Unknown Owner"
-                var rating = item.rating.toString()
+                val ratingUpdateState = rememberTextFieldState(item.rating.toString())
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 3.dp) {
                     Row(
                         Modifier.padding(12.dp).fillMaxWidth(),
@@ -538,21 +535,21 @@ fun CollectionScreen(
                                 style = MaterialTheme.typography.h6
                             )
                             Text("Game ID: ${item.gameId} | Owner: $ownerName ")
-
+                            //Text("Current rating: ${item.rating}")
                             Row {
                                 OutlinedTextField(
-                                    value = rating,
-                                    onValueChange = { rating = it },
+                                    state = ratingUpdateState,
                                     label = { Text("Rating 1-10 (opt)") },
                                     modifier = Modifier.width(100.dp)
                                 )
                                 Spacer(Modifier.width(4.dp))
                                 Button(onClick = {
-                                    val intRating = rating.toIntOrNull()
+                                    val intRating = ratingUpdateState.text.toString().toIntOrNull()
                                     if(intRating != null) {
                                         scope.launch {
                                             gameService.rateInstance(item.gameId,intRating)
                                         }
+                                        onRefresh()
                                     }
                                 }) { Text("Update") }
                             }
