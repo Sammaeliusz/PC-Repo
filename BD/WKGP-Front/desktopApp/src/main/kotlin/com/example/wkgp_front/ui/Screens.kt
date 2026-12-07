@@ -1157,7 +1157,7 @@ fun StatisticsScreen(
         scope.launch {
             isLoading = true
             allPlayers = gameService.getPlayers()
-            allInstances = gameService.getCollection(available = null)
+            allInstances = gameService.getAllCollections()
             allPlays = gameService.getPlays(null, null)
             borrowingsList = gameService.getBorrowingsFrom(currentPlayer?.id ?: 0)
 

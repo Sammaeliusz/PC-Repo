@@ -159,7 +159,14 @@ class GameService {
             emptyList()
         }
     }
-
+    suspend fun getAllCollections(): List<InstanceResponse>{
+        return try {
+            ApiClient.client.get("collection/all").body<List<InstanceResponse>>()
+        }catch (e: Exception){
+            e.printStackTrace()
+            emptyList()
+        }
+    }
     suspend fun addToCollection(
         name: String,
         weight: Double,
