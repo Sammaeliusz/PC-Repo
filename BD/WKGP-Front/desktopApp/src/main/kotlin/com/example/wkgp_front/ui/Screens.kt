@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
@@ -904,9 +905,15 @@ fun BorrowingsScreen(
             style = MaterialTheme.typography.subtitle1
         )
 
-        LazyColumn(modifier = Modifier.weight(1f)) {
-            items(allBorrowingsSorted) { borrowing ->
+        LazyColumn(
+            modifier = Modifier.weight(1f)
+        ) {
+            items(
+                items = allBorrowingsSorted,
+                key = { borrowing -> borrowing.id } // Stable key prevents index/recomposition crashes
+            ) { borrowing ->
                 val isMyLending = currentPlayer != null && borrowing.ownerId == currentPlayer.id
+
                 Card(Modifier.fillMaxWidth().padding(vertical = 4.dp), elevation = 1.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth().padding(12.dp),
@@ -924,21 +931,11 @@ fun BorrowingsScreen(
                                 color = if (borrowing.returnDate != null) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface
                             )
                         }
+
                         val today = LocalDate(2026, 12, 6)
-                        if (isMyLending && borrowing.returnDate == null) {
-                            Button(onClick = {
-                                scope.launch {
-                                    val updated = gameService.returnBorrowing(borrowing.id, today)
-                                    if (updated != null) {
-                                        loadBorrowings()
-                                        onRefresh()
-                                    }
-                                }
-                            }) {
-                                Text("Return")
-                            }
-                        }
-                        if (isMyLending && borrowing.returnDate!! > today) {
+                        val canReturn = isMyLending && (borrowing.returnDate == null || borrowing.returnDate!! > today)
+
+                        if (canReturn) {
                             Button(onClick = {
                                 scope.launch {
                                     val updated = gameService.returnBorrowing(borrowing.id, today)
@@ -970,9 +967,16 @@ fun FriendsAndPreferencesScreen(
     var allPlayers by remember { mutableStateOf<List<PlayerResponse>>(emptyList()) }
     var friendNameInput by remember { mutableStateOf("") }
     var statusMsg by remember { mutableStateOf<String?>(null) }
-    var maxWeightInput by remember { mutableStateOf(currentPlayer?.maxWeight?.toString() ?: "") }
-    var prefTimeInput by remember { mutableStateOf(currentPlayer?.prefTime?.toString() ?: "") }
+
+    var maxWeightInput by remember { mutableStateOf("") }
+    var prefTimeInput by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+
+    // Sync input fields when currentPlayer data loads or updates
+    LaunchedEffect(currentPlayer) {
+        currentPlayer?.maxWeight?.let { maxWeightInput = it.toString() }
+        currentPlayer?.prefTime?.let { prefTimeInput = it.toString() }
+    }
 
     LaunchedEffect(Unit) {
         friends = gameService.getMyFriends()
@@ -1015,8 +1019,7 @@ fun FriendsAndPreferencesScreen(
                             prefTime = pt,
                             tagPreferences = emptyList()
                         )
-                        statusMsg =
-                            if (success) "Preferences updated successfully!" else "Failed to update preferences."
+                        statusMsg = if (success) "Preferences updated successfully!" else "Failed to update preferences."
                         if (success) onRefresh()
                     }
                 }) {
@@ -1039,17 +1042,19 @@ fun FriendsAndPreferencesScreen(
                         modifier = Modifier.weight(1f)
                     )
                     Button(onClick = {
+                        // Ensure players list is loaded before checking
+                        if (allPlayers.isEmpty()) {
+                            statusMsg = "Still loading players, please try again in a moment."
+                            return@Button
+                        }
+
                         val targetPlayer = allPlayers.firstOrNull {
-                            it.name.equals(
-                                friendNameInput.trim(),
-                                ignoreCase = true
-                            )
+                            it.name.equals(friendNameInput.trim(), ignoreCase = true)
                         }
                         if (targetPlayer != null) {
                             scope.launch {
                                 val success = gameService.addFriend(targetPlayer.id)
-                                statusMsg =
-                                    if (success) "Friend added successfully!" else "Failed to add friend."
+                                statusMsg = if (success) "Friend added successfully!" else "Failed to add friend."
                                 if (success) {
                                     friends = gameService.getMyFriends()
                                     friendNameInput = ""
@@ -1186,7 +1191,7 @@ fun StatisticsScreen(
                             ) {
                                 Column {
                                     Text("🏆 Wins: $wins")
-                                    Text("❌ Losses (Not Won): $losses")
+                                    Text("❌ Losses: $losses")
                                     Text("📦 Games Owned: $gamesOwned")
                                 }
                                 Column {
