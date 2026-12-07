@@ -49,41 +49,65 @@ import java.lang.Math.abs
 @Composable
 fun CatalogScreen(gameService: GameService, onRefresh: () -> Unit) {
     var games by remember { mutableStateOf<List<BoardGameResponse>>(emptyList()) }
-    var ownerIdsInput by remember { mutableStateOf("") }
+    var nameInput by remember { mutableStateOf("") }
+    var ownerNamesInput by remember { mutableStateOf("") }
     var playerIdInput by remember { mutableStateOf("") }
     var genreInput by remember { mutableStateOf("") }
+    var excludeGenreInput by remember { mutableStateOf("") }
     var minPlayersInput by remember { mutableStateOf("") }
     var maxPlayersInput by remember { mutableStateOf("") }
     var maxWeightInput by remember { mutableStateOf("") }
     var maxTimeInput by remember { mutableStateOf("") }
+    var tagsInput by remember { mutableStateOf("") }
+    var excludeTagsInput by remember { mutableStateOf("") }
     var coopOnly by remember { mutableStateOf<Boolean?>(null) } // null = Any, true = Yes, false = No
     var showFilters by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val loadGames = {
         scope.launch {
-            val ownerIds = ownerIdsInput.split(",").mapNotNull { it.trim().toIntOrNull() }.ifEmpty { null }
+            val name = nameInput.ifBlank { null }
+            val ownerNames = ownerNamesInput.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                .ifEmpty { null }
             val playerId = playerIdInput.toIntOrNull()
             val genre = genreInput.ifBlank { null }
+            val excludeGenre = excludeGenreInput.ifBlank { null }
             val minPlayers = minPlayersInput.toIntOrNull()
             val maxPlayers = maxPlayersInput.toIntOrNull()
             val maxWeight = maxWeightInput.toDoubleOrNull()
-            val maxTime = if (maxTimeInput.isBlank()) null else try { LocalTime.parse(maxTimeInput.trim()) } catch (e: Exception) { null }
+            val maxTime = if (maxTimeInput.isBlank()) null else try {
+                LocalTime.parse(maxTimeInput.trim())
+            } catch (e: Exception) {
+                null
+            }
+            val tags =
+                tagsInput.split(",").map { it.trim() }.filter { it.isNotBlank() }.ifEmpty { null }
+            val excludeTags =
+                excludeTagsInput.split(",").map { it.trim() }.filter { it.isNotBlank() }
+                    .ifEmpty { null }
 
-            val hasFilters = ownerIds != null || playerId != null || coopOnly != null || !genre.isNullOrBlank() || minPlayers != null || maxPlayers != null || maxWeight != null || maxTime != null
+            val hasFilters =
+                name != null || ownerNames != null || playerId != null || coopOnly != null ||
+                        !genre.isNullOrBlank() || !excludeGenre.isNullOrBlank() ||
+                        minPlayers != null || maxPlayers != null || maxWeight != null ||
+                        maxTime != null || tags != null || excludeTags != null
 
             games = if (!hasFilters) {
                 gameService.getPublicGames()
             } else {
                 gameService.findGames(
-                    ownerIds = ownerIds,
+                    name = name,
+                    ownerNames = ownerNames,
                     playerId = playerId,
                     coop = coopOnly,
                     genre = genre,
+                    excludeGenre = excludeGenre,
                     minPlayers = minPlayers,
                     maxPlayers = maxPlayers,
                     maxWeight = maxWeight,
-                    maxTime = maxTime
+                    maxTime = maxTime,
+                    tags = tags,
+                    excludeTags = excludeTags
                 )
             }
         }
@@ -94,14 +118,20 @@ fun CatalogScreen(gameService: GameService, onRefresh: () -> Unit) {
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text("Board Game Catalog (${games.size})", style = MaterialTheme.typography.h5)
             Row {
                 Button(onClick = { showFilters = !showFilters }) {
                     Text(if (showFilters) "Hide Filters" else "Filter Catalog")
                 }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = { loadGames(); onRefresh() }) { Text("Refresh") }
+                Button(onClick = { loadGames(); onRefresh() }) {
+                    Text("Refresh")
+                }
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -111,53 +141,160 @@ fun CatalogScreen(gameService: GameService, onRefresh: () -> Unit) {
                 Column(Modifier.padding(12.dp)) {
                     Text("Filter Parameters", style = MaterialTheme.typography.subtitle1)
                     Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = ownerIdsInput, onValueChange = { ownerIdsInput = it }, label = { Text("Owner IDs (comma sep)") }, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = playerIdInput, onValueChange = { playerIdInput = it }, label = { Text("Player ID") }, modifier = Modifier.weight(1f))
+
+                    // Row 1: Game Name & Owner Names
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = nameInput,
+                            onValueChange = { nameInput = it },
+                            label = { Text("Game Name") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = ownerNamesInput,
+                            onValueChange = { ownerNamesInput = it },
+                            label = { Text("Owner Names (comma sep)") },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = genreInput, onValueChange = { genreInput = it }, label = { Text("Genre") }, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = maxWeightInput, onValueChange = { maxWeightInput = it }, label = { Text("Max Weight") }, modifier = Modifier.weight(1f))
+
+                    // Row 2: Genre & Exclude Genre (NOT)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = genreInput,
+                            onValueChange = { genreInput = it },
+                            label = { Text("Genre") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = excludeGenreInput,
+                            onValueChange = { excludeGenreInput = it },
+                            label = { Text("Exclude Genre (NOT)") },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = minPlayersInput, onValueChange = { minPlayersInput = it }, label = { Text("Min Players") }, modifier = Modifier.weight(1f))
-                        OutlinedTextField(value = maxPlayersInput, onValueChange = { maxPlayersInput = it }, label = { Text("Max Players") }, modifier = Modifier.weight(1f))
+
+                    // Row 3: Include Tags & Exclude Tags (NOT)
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = tagsInput,
+                            onValueChange = { tagsInput = it },
+                            label = { Text("Include Tags (comma sep)") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = excludeTagsInput,
+                            onValueChange = { excludeTagsInput = it },
+                            label = { Text("Exclude Tags (NOT, comma sep)") },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                     Spacer(Modifier.height(8.dp))
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedTextField(value = maxTimeInput, onValueChange = { maxTimeInput = it }, label = { Text("Max Time (HH:mm)") }, modifier = Modifier.weight(1f))
+
+                    // Row 4: Min Players & Max Players
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = minPlayersInput,
+                            onValueChange = { minPlayersInput = it },
+                            label = { Text("Min Players") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = maxPlayersInput,
+                            onValueChange = { maxPlayersInput = it },
+                            label = { Text("Max Players") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+
+                    // Row 5: Max Weight & Max Time
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = maxWeightInput,
+                            onValueChange = { maxWeightInput = it },
+                            label = { Text("Max Weight") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedTextField(
+                            value = maxTimeInput,
+                            onValueChange = { maxTimeInput = it },
+                            label = { Text("Max Time (HH:mm)") },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Spacer(Modifier.height(8.dp))
+
+                    // Row 6: Player ID & Co-op Toggle
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = playerIdInput,
+                            onValueChange = { playerIdInput = it },
+                            label = { Text("Player ID (Preferences)") },
+                            modifier = Modifier.weight(1f)
+                        )
 
                         val coopLabel = when (coopOnly) {
                             true -> "Co-op: Yes"
                             false -> "Co-op: No"
                             null -> "Co-op: Any"
                         }
-                        Button(onClick = {
-                            coopOnly = when (coopOnly) {
-                                null -> true
-                                true -> false
-                                false -> null
-                            }
-                        }, modifier = Modifier.weight(1f).align(Alignment.CenterVertically)) {
+                        Button(
+                            onClick = {
+                                coopOnly = when (coopOnly) {
+                                    null -> true
+                                    true -> false
+                                    false -> null
+                                }
+                            },
+                            modifier = Modifier.weight(1f).align(Alignment.CenterVertically)
+                        ) {
                             Text(coopLabel)
                         }
                     }
+
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { loadGames() }) { Text("Apply Filters") }
+                        Button(onClick = { loadGames() }) {
+                            Text("Apply Filters")
+                        }
                         OutlinedButton(onClick = {
-                            ownerIdsInput = ""
+                            nameInput = ""
+                            ownerNamesInput = ""
                             playerIdInput = ""
                             genreInput = ""
+                            excludeGenreInput = ""
                             minPlayersInput = ""
                             maxPlayersInput = ""
                             maxWeightInput = ""
                             maxTimeInput = ""
+                            tagsInput = ""
+                            excludeTagsInput = ""
                             coopOnly = null
                             scope.launch { games = gameService.getPublicGames() }
-                        }) { Text("Reset Filters") }
+                        }) {
+                            Text("Reset Filters")
+                        }
                     }
                 }
             }
@@ -170,8 +307,17 @@ fun CatalogScreen(gameService: GameService, onRefresh: () -> Unit) {
                         Text(game.name, style = MaterialTheme.typography.h6)
                         Text("Genre: ${game.genre} | Players: ${game.minPlayers}-${game.maxPlayers} | Time: ${game.time}")
                         Text("Weight: ${game.weight} | Co-op: ${if (game.coop) "Yes" else "No"}")
+                        if (game.owners.isNotEmpty()) {
+                            Text(
+                                "Owners: ${game.owners.joinToString(", ")}",
+                                style = MaterialTheme.typography.subtitle2
+                            )
+                        }
                         if (game.tags.isNotEmpty()) {
-                            Text("Tags: ${game.tags.joinToString(", ")}", style = MaterialTheme.typography.caption)
+                            Text(
+                                "Tags: ${game.tags.joinToString(", ")}",
+                                style = MaterialTheme.typography.caption
+                            )
                         }
                     }
                 }
@@ -759,7 +905,7 @@ fun BorrowingsScreen(
                             )
                         }
                         val today = LocalDate(2026, 12, 6)
-                        if(isMyLending && borrowing.returnDate == null) {
+                        if (isMyLending && borrowing.returnDate == null) {
                             Button(onClick = {
                                 scope.launch {
                                     val updated = gameService.returnBorrowing(borrowing.id, today)

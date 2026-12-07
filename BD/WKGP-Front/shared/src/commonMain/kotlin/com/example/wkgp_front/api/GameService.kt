@@ -22,6 +22,7 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.patch
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.http.isSuccess
@@ -254,31 +255,44 @@ class GameService {
     }
 
     suspend fun findGames(
-        ownerIds: List<Int>?,
+        name: String?,
+        ownerNames: List<String>?,
         playerId: Int?,
         coop: Boolean?,
         genre: String?,
+        excludeGenre: String?,
         minPlayers: Int?,
         maxPlayers: Int?,
         maxWeight: Double?,
-        maxTime: LocalTime?
+        maxTime: LocalTime?,
+        tags: List<String>?,
+        excludeTags: List<String>?
     ): List<BoardGameResponse> {
         return try {
             val response = ApiClient.client.get("games") {
-                if (!ownerIds.isNullOrEmpty()) {
-                    parameter("ownerIds", ownerIds.joinToString(","))
+                name?.takeIf { it.isNotBlank() }?.let { parameter("name", it.trim()) }
+                if (!ownerNames.isNullOrEmpty()) {
+                    parameter("ownerNames", ownerNames.joinToString(","))
                 }
-
                 playerId?.let { parameter("playerId", it) }
                 coop?.let { parameter("coop", it) }
-                genre?.let { parameter("genre", it) }
+                genre?.takeIf { it.isNotBlank() }?.let { parameter("genre", it.trim()) }
+                excludeGenre?.takeIf { it.isNotBlank() }?.let { parameter("excludeGenre", it.trim()) }
                 minPlayers?.let { parameter("minPlayers", it) }
                 maxPlayers?.let { parameter("maxPlayers", it) }
                 maxWeight?.let { parameter("maxWeight", it) }
-                maxTime?.let { parameter("maxTime", it.toString()) } // Convert LocalTime to ISO string (HH:mm:ss / HH:mm)
+                maxTime?.let { parameter("maxTime", it.toString()) }
+                if (!tags.isNullOrEmpty()) {
+                    parameter("tags", tags.joinToString(","))
+                }
+                if (!excludeTags.isNullOrEmpty()) {
+                    parameter("excludeTags", excludeTags.joinToString(","))
+                }
             }
 
             if (!response.status.isSuccess()) {
+                val errorBody = response.bodyAsText()
+                println("API Error [${response.status}]: $errorBody")
                 emptyList()
             } else {
                 response.body()

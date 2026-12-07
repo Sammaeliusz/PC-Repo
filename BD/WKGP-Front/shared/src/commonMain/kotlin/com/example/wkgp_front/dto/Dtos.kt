@@ -68,7 +68,8 @@ data class BoardGameResponse(
     val time: LocalTime,
     val genre: String,
     val coop: Boolean,
-    val tags: List<String>
+    val tags: List<String>,
+    val owners: List<String> = emptyList()
 )
 
 @Serializable
