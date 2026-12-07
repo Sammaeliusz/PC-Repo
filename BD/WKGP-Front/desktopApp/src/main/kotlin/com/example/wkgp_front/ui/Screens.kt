@@ -628,7 +628,7 @@ fun PlaysScreen(
                         value = nameInput,
                         onValueChange = { nameInput = it },
                         label = { Text("Game Name") },
-                        modifier = Modifier.fillMaxWidth().height(8.dp)
+                        modifier = Modifier.fillMaxWidth()
                     )
                     Spacer(Modifier.height(8.dp))
                     Row(Modifier.fillMaxWidth()) {
