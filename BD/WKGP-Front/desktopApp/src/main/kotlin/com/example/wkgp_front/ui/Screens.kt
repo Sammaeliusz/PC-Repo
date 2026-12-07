@@ -12,8 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.input.InputTransformation
-import androidx.compose.foundation.text.input.TextFieldBuffer
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.Button
@@ -45,6 +43,8 @@ import com.example.wkgp_front.dto.PlayerScoreRequest
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
 import java.lang.Math.abs
 
 
@@ -824,13 +824,17 @@ fun BorrowingsScreen(
     val loadBorrowings = {
         if (currentPlayer != null) {
             scope.launch {
-                lentBorrowings = gameService.getBorrowingsFrom(currentPlayer.id)
-                receivedBorrowings = gameService.getBorrowingsTo(currentPlayer.id)
+                try {
+                    lentBorrowings = gameService.getBorrowingsFrom(currentPlayer.id)
+                    receivedBorrowings = gameService.getBorrowingsTo(currentPlayer.id)
+                } catch (e: Exception) {
+                    statusMsg = "Failed to load borrowings: ${e.localizedMessage}"
+                }
             }
         }
     }
 
-    LaunchedEffect(currentPlayer) {
+    LaunchedEffect(currentPlayer?.id) {
         loadBorrowings()
     }
 
@@ -880,30 +884,31 @@ fun BorrowingsScreen(
                 Button(onClick = {
                     val instanceId = instanceIdInput.toIntOrNull()
                     val borrowerId = borrowerIdInput.toIntOrNull()
-                    val bDate = try {
-                        LocalDate.parse(borrowDateInput.trim())
-                    } catch (e: Exception) {
-                        null
-                    }
-                    val rDate = if (returnDateInput.isBlank()) null else try {
-                        LocalDate.parse(returnDateInput.trim())
-                    } catch (e: Exception) {
-                        null
-                    }
+                    val bDate = try { LocalDate.parse(borrowDateInput.trim()) } catch (e: Exception) { null }
+                    val rDate = if (returnDateInput.isBlank()) null else try { LocalDate.parse(returnDateInput.trim()) } catch (e: Exception) { null }
 
                     if (instanceId != null && borrowerId != null && bDate != null) {
+                        if (currentPlayer != null && borrowerId == currentPlayer.id) {
+                            statusMsg = "You cannot borrow a game to yourself!"
+                            return@Button
+                        }
+
                         scope.launch {
-                            val res =
-                                gameService.createBorrowing(instanceId, borrowerId, bDate, rDate)
-                            statusMsg =
-                                if (res != null) "Borrowing recorded successfully!" else "Failed to record borrowing."
-                            if (res != null) {
-                                instanceIdInput = ""
-                                borrowerIdInput = ""
-                                borrowDateInput = ""
-                                returnDateInput = ""
-                                loadBorrowings()
-                                onRefresh()
+                            try {
+                                val res = gameService.createBorrowing(instanceId, borrowerId, bDate, rDate)
+                                if (res != null) {
+                                    statusMsg = "Borrowing recorded successfully!"
+                                    instanceIdInput = ""
+                                    borrowerIdInput = ""
+                                    borrowDateInput = ""
+                                    returnDateInput = ""
+                                    loadBorrowings()
+                                    onRefresh()
+                                } else {
+                                    statusMsg = "Failed to record borrowing. Check ownership."
+                                }
+                            } catch (e: Exception) {
+                                statusMsg = "Error: ${e.message}"
                             }
                         }
                     } else {
@@ -926,7 +931,7 @@ fun BorrowingsScreen(
         ) {
             items(
                 items = allBorrowingsSorted,
-                key = { borrowing -> borrowing.id } // Stable key prevents index/recomposition crashes
+                key = { borrowing -> borrowing.id }
             ) { borrowing ->
                 val isMyLending = currentPlayer != null && borrowing.ownerId == currentPlayer.id
 
@@ -936,7 +941,7 @@ fun BorrowingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 "Game: ${borrowing.gameName} [${if (isMyLending) "Lent out" else "Borrowed by me"}]",
                                 style = MaterialTheme.typography.subtitle2
@@ -944,20 +949,26 @@ fun BorrowingsScreen(
                             Text("Instance ID: ${borrowing.instanceId} | Borrowed: ${borrowing.borrowDate}")
                             Text(
                                 "Due Return: ${borrowing.returnDate ?: "No due date"}",
-                                color = if (borrowing.returnDate != null) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface
+                                color = MaterialTheme.colors.primary
                             )
                         }
 
-                        val today = LocalDate(2026, 12, 6)
-                        val canReturn = isMyLending && (borrowing.returnDate == null || borrowing.returnDate!! > today)
+                        val today = kotlin.time.Clock.System.todayIn(TimeZone.currentSystemDefault())
 
-                        if (canReturn) {
+                        if (isMyLending) {
                             Button(onClick = {
                                 scope.launch {
-                                    val updated = gameService.returnBorrowing(borrowing.id, today)
-                                    if (updated != null) {
-                                        loadBorrowings()
-                                        onRefresh()
+                                    try {
+                                        val updated = gameService.returnBorrowing(borrowing.id, today)
+                                        if (updated != null) {
+                                            statusMsg = "Game returned successfully."
+                                            loadBorrowings()
+                                            onRefresh()
+                                        } else {
+                                            statusMsg = "Failed to process return."
+                                        }
+                                    } catch (e: Exception) {
+                                        statusMsg = "Error returning: ${e.message}"
                                     }
                                 }
                             }) {
