@@ -855,7 +855,20 @@ fun BorrowingsScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
-        Text("Borrowings Management", style = MaterialTheme.typography.h5)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Borrowings Management", style = MaterialTheme.typography.h5)
+
+            OutlinedButton(onClick = {
+                loadBorrowings()
+                onRefresh()
+            }) {
+                Text("Refresh")
+            }
+        }
         Spacer(Modifier.height(12.dp))
 
         Card(Modifier.fillMaxWidth(), elevation = 2.dp) {
