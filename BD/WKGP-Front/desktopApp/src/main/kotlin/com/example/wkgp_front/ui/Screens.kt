@@ -639,7 +639,7 @@ fun PlaysScreen(
             var nameInput by remember { mutableStateOf("") }
             var playtimeInput by remember { mutableStateOf("") }
             var dateOfPlayInput by remember { mutableStateOf("") }
-            val numPlayer = abs(playerNumberInput.toIntOrNull() ?: 2)
+            val numPlayer = kotlin.math.abs(playerNumberInput.toIntOrNull() ?: 2)
 
             val playerStates = remember(numPlayer, currentPlayer) {
                 List(numPlayer) { index ->
@@ -687,15 +687,26 @@ fun PlaysScreen(
                         )
                     } else {
                         scoreStates.forEachIndexed { index, scoreState ->
+                            if (index == 0 && currentPlayer != null) {
+                                playerStates[0].value = currentPlayer.id.toString()
+                            }
+
                             val currentIdInt = playerStates[index].value.toIntOrNull()
                             val resolvedName =
                                 if (currentIdInt != null) playerMap[currentIdInt] ?: "" else ""
+
                             Text("Player ${index + 1} ${if (resolvedName.isNotBlank()) "($resolvedName)" else ""}")
+
                             Row(Modifier.fillMaxWidth()) {
                                 OutlinedTextField(
                                     value = playerStates[index].value,
-                                    onValueChange = { playerStates[index].value = it },
+                                    onValueChange = {
+                                        if (index != 0 || currentPlayer == null) {
+                                            playerStates[index].value = it
+                                        }
+                                    },
                                     label = { Text("Player ID") },
+                                    enabled = index != 0 || currentPlayer == null,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Spacer(Modifier.width(8.dp))
@@ -757,7 +768,7 @@ fun PlaysScreen(
                                             "Fill all player IDs, scores, and places correctly."
                                         return@launch
                                     }
-                                    if(kotlin.math.abs(pl) >numPlayer){
+                                    if(kotlin.math.abs(pl) > numPlayer){
                                         statusMsg =
                                             "Place number is greater than number of players"
                                         return@launch
